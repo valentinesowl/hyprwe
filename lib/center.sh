@@ -23,8 +23,6 @@ center_main() {
         *) err "unknown center section: $section"; center_usage; return 1 ;;
     esac
     [[ $# -eq 0 ]] || { err "hwe center $section takes no arguments"; return 1; }
-    if pgrep -x rofi >/dev/null 2>&1; then pkill -x rofi; return 0; fi
-    need rofi rofi-wayland || return 1
 
     case "$section" in
         "")       _center_root ;;
@@ -36,45 +34,30 @@ center_main() {
     esac
 }
 
-_center_theme() {
-    printf '%s\n' "$HWE_ROOT/config/rofi/center.rasi"
-}
-
 # Print the selected zero-based row, never its display text. Labels can then carry
 # status and descriptions without becoming part of command dispatch.
 _center_menu() {
     local prompt="$1" message="$2"
     shift 2
-    local count=$# choice rasi
-    rasi="$(_center_theme)"
-    local -a args=(-dmenu -i -format i -no-custom -p "$prompt" -mesg "$message")
-    [[ -f "$rasi" ]] && args+=(-theme "$rasi")
-    choice="$(printf '%s\n' "$@" | rofi "${args[@]}")" || return 1
+    local count=$# choice
+    choice="$(printf '%s\n' "$@" | pick --index --prompt "$prompt" --mesg "$(printf '%b' "$message")")" || return 1
     [[ "$choice" =~ ^[0-9]+$ ]] || return 1
     ((choice >= 0 && choice < count)) || return 1
     printf '%s\n' "$choice"
 }
 
 _center_input() {
-    local prompt="$1" message="$2" rasi choice
-    rasi="$(_center_theme)"
-    local -a args=(-dmenu -i -p "$prompt" -mesg "$message"
-        -theme-str 'listview { enabled: false; }')
-    [[ -f "$rasi" ]] && args+=(-theme "$rasi")
-    choice="$(printf '' | rofi "${args[@]}")" || return 1
+    local prompt="$1" message="$2" choice
+    choice="$(pick --no-list --prompt "$prompt" --mesg "$(printf '%b' "$message")" </dev/null)" || return 1
     [[ -n "$choice" ]] || return 1
     printf '%s\n' "$choice"
 }
 
 # Cancel is first and selected by default. Closing the dialog is also cancellation.
 _center_confirm() {
-    local action="$1" detail="$2" rasi choice
-    rasi="$(_center_theme)"
-    local -a args=(-dmenu -i -format i -no-custom -selected-row 0
-        -p "Confirm" -mesg "$action · $detail"
-        -theme-str 'message { text-color: @urgent; }')
-    [[ -f "$rasi" ]] && args+=(-theme "$rasi")
-    choice="$(printf 'Cancel\nConfirm\n' | rofi "${args[@]}")" || return 1
+    local action="$1" detail="$2" choice
+    choice="$(printf 'Cancel\nConfirm\n' \
+        | pick --index --selected 0 --warn --prompt "Confirm" --mesg "$action · $detail")" || return 1
     [[ "$choice" == 1 ]]
 }
 
@@ -99,15 +82,11 @@ _center_capture() {
 _center_report() {
     local title="$1"
     shift
-    local report rasi
+    local report
     report="$(_center_capture "$@" || true)"
     [[ -n "$report" ]] || report="No output."
-    rasi="$(_center_theme)"
-    local -a args=(-dmenu -i -no-custom -p "$title"
-        -mesg "Read-only report · Escape closes"
-        -theme-str 'window { width: 980px; } listview { lines: 18; } element { padding: 2px 8px; }')
-    [[ -f "$rasi" ]] && args+=(-theme "$rasi")
-    printf '%s\n' "$report" | rofi "${args[@]}" >/dev/null 2>&1 || true
+    printf '%s\n' "$report" \
+        | pick --look report --prompt "$title" --mesg "Read-only report · Escape closes" >/dev/null || true
     return 0
 }
 
@@ -284,7 +263,7 @@ _center_tools() {
         "Power                 Lock, logout, suspend, reboot or shutdown" \
         "Back                  Return to the command center")" || return 0
     case "$choice" in
-        0) rofi -show drun ;;
+        0) _shell_ipc picker apps >/dev/null 2>&1 || _center_run shell start ;;
         1) _center_run clip show ;;
         2) _center_run screenshot region ;;
         3) _center_run record toggle ;;

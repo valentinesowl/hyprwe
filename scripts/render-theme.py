@@ -60,11 +60,11 @@ UGLY = "#ff00ff"  # loud placeholder so a forgotten role screams on screen
 # so a theme can tune one surface without redeclaring the rest. Every shipped
 # theme still declares the whole block for discoverability.
 FONT_DEFAULTS = {
-    # The mono font a theme is written in (terminal, bar, rofi, mako, lock).
+    # The mono font a theme is written in (terminal, the desktop shell, lock).
     # A PLAIN family on purpose: the icon glyphs come from icon_family below,
     # not from a patched copy of this one.
     "family":    "JetBrains Mono",
-    # Where the bar's and launcher's icons come from. Splitting it out of
+    # Where the shell's and the prompt's icons come from. Splitting it out of
     # `family` is what lets a theme choose its typeface freely: any font can be
     # the text font, because none of them has to carry the icons as well. It
     # also shrinks what has to be trusted — one small glyph font instead of a
@@ -79,42 +79,15 @@ FONT_DEFAULTS = {
     "fallback_family": "JetBrains Mono",
     "ui_family": "Sans",  # the UI/proportional font for GTK apps (size from [font].gtk)
     "terminal":  9.5,   # kitty
-    "bar":       12,    # waybar
-    "launcher":  12,    # rofi menus — base size; pickers scale ± from it in their templates
-    "notify":    11,    # mako
     "gtk":       11,    # GTK apps (proportional; family is ui_family, this is the size)
 }
 FONT_ROLES = list(FONT_DEFAULTS)
+# Sizes of surfaces the desktop shell replaced (waybar, rofi, mako). The
+# shell's type scale is part of its language, not a theme's. Themes written for an
+# older HWE still carry them: accepted and ignored, without a warning per apply.
+RETIRED_FONT_KEYS = ("bar", "launcher", "notify")
 # The two [font] keys that are FAMILIES (strings), not point sizes.
 FONT_FAMILY_KEYS = ("family", "icon_family", "fallback_family", "ui_family")
-
-# Shared geometry for hyprwe's own interaction surfaces. The optional [ui] table
-# tunes the command center without making a custom theme edit Jinja templates.
-# Radii and type scale derive from the established [params]/[font] contracts.
-UI_DEFAULTS = {
-    "width":       780,
-    "padding":     24,
-    "gap":         14,
-    "row_padding": 13,
-    "row_gap":     6,
-    "border":      1,
-}
-UI_DERIVED_ROLES = ("radius", "inner_radius", "title", "meta")
-UI_ROLES = [*UI_DEFAULTS, *UI_DERIVED_ROLES]
-
-# ── Waybar workspace focus indicator ──────────────────────────────────────
-# How the ACTIVE tag is marked. GTK3 CSS has no `transform` (it is simply not a
-# registered property) and every tag is its own GtkButton, so an indicator that
-# SLIDES from tag to tag cannot exist here — each style below instead animates
-# in place, using only GTK-animatable properties (color, text-shadow,
-# background-size/-position, min-width, box-shadow, background-color).
-BAR_WS_INDICATORS = {
-    "glow":      "text glows in the accent — nothing moves (calmest)",
-    "underline": "accent underline growing out from the centre",
-    "pill":      "the tag widens into a soft accent pill, nudging its neighbours",
-    "dot":       "a small accent dot rising from below the tag",
-}
-
 
 # ── Value shapes ──────────────────────────────────────────────────────────
 # The role contract says WHICH keys a theme must set; this says what a value is
@@ -145,14 +118,14 @@ def _text(value):
 # A value that lands in a config file's HEADER COMMENT (a theme's `name`) or in a
 # QUOTED value (a font family) needs more than "no control characters". Colours
 # and numbers are already inert everywhere — they match a fixed shape. These two
-# are free-form strings, and the files they reach are not all forgiving: rofi
-# .rasi and waybar/gtk .css use `/* … */` block comments and double-quoted values,
+# are free-form strings, and the files they reach are not all forgiving: gtk/qt
+# .css uses `/* … */` block comments and double-quoted values,
 # so `*/` (or `/*`) ends a comment and `"` ends a value, after which the rest is
 # read as live config. (Hyprland/kitty comment to end-of-line, so a newline — the
 # one sequence that could inject an `exec-once` — is what matters there, and
-# _renderable already bars it.) `;{}\` are structural in rasi/CSS too. Barring the
+# _renderable already bars it.) `;{}\` are structural in CSS too. Barring the
 # set below is what keeps "a theme from a stranger is safe to render" true for
-# rofi and waybar, not just for the compositor.
+# every file, not just for the compositor.
 _UNSAFE_INLINE = ('"', ";", "{", "}", "\\", "*/", "/*")
 
 
@@ -171,19 +144,6 @@ def _colour(value):
     if not isinstance(value, str) or not HEX_RE.fullmatch(value):
         return "must be a #rrggbb colour"
     return None
-
-
-def _colours(value):
-    if not isinstance(value, list) or not value:
-        return "must be a non-empty list of #rrggbb colours"
-    for entry in value:
-        if _colour(entry):
-            return f"holds {entry!r}, which is not a #rrggbb colour"
-    return None
-
-
-def _boolean(value):
-    return None if isinstance(value, bool) else "must be true or false"
 
 
 def _number(low=None, high=None):
@@ -228,18 +188,6 @@ PARAM_SPEC = {
     "opacity":          _number(0, 1),
     "active_opacity":   _number(0, 1),
     "inactive_opacity": _number(0, 1),
-    "border_gradient":  _colours,
-    "border_angle":     _number(0, 360),
-    "border_animate":   _number(0),
-    "border_inactive":  _colour,
-    "bar_height":       _number(1),
-    "bar_float":        _boolean,
-    "bar_gap":          _number(0),
-    "bar_gap_x":        _number(0),
-    "bar_radius":       _number(0),
-    "bar_ws_indicator": _one_of(BAR_WS_INDICATORS),
-    "bar_ws_speed":     _number(0),
-    "bar_opacity":      _number(0, 1),  # bar backdrop alpha over the wallpaper
     "anim_speed":       _number(0),     # window-animation speed multiplier; 0 = off
     "scheme":           _one_of(("dark", "light")),  # light/dark preference (GTK, KDE)
     "icon_theme":       _inline,
@@ -254,12 +202,6 @@ FONT_SPEC = {
     **{key: _inline for key in FONT_FAMILY_KEYS},
     **{key: _number(0.1) for key in FONT_DEFAULTS if key not in FONT_FAMILY_KEYS},
 }
-
-UI_SPEC = {
-    **{key: _number(0) for key in [*UI_DEFAULTS, "radius", "inner_radius"]},
-    **{key: _number(0.1) for key in ("title", "meta")},
-}
-
 
 def check_values(theme: dict) -> list[str]:
     """Return every malformed value in the theme ([] means all shapes are sound).
@@ -292,10 +234,6 @@ def check_values(theme: dict) -> list[str]:
         if key in FONT_SPEC:
             check(f"font.{key}", value, FONT_SPEC[key])
 
-    for key, value in sorted(theme.get("ui", {}).items()):
-        if key in UI_SPEC:
-            check(f"ui.{key}", value, UI_SPEC[key])
-
     # [palette] is the theme's private workbench — free-form by design and read
     # by no template. It still reaches the render context, so hold it to the one
     # rule that is about safety rather than shape.
@@ -312,7 +250,6 @@ def load_theme(path: Path) -> dict:
     data.setdefault("sem", {})
     data.setdefault("params", {})
     data.setdefault("font", {})
-    data.setdefault("ui", {})
     return data
 
 
@@ -347,17 +284,53 @@ def _contrast(a: str, b: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
+LOCK_TEXT_ROLES = ("fg_bright", "fg_white")   # every word hyprlock draws
+LOCK_TEXT_MIN = 4.5
+
+
+def _composite(fg: str, bg: str, alpha: float) -> str:
+    f, b = fg.lstrip("#"), bg.lstrip("#")
+    return "#" + "".join(
+        f"{round(int(f[i:i + 2], 16) * alpha + int(b[i:i + 2], 16) * (1 - alpha)):02x}"
+        for i in (0, 2, 4)
+    )
+
+
+def lock_fog(sem: dict) -> str:
+    """The lock screen's even fog (bg_dark alpha, two hex digits): the least that keeps
+    every word at 4.5:1 over a black, a white and a grey picture — as much fog as the
+    words need, no more. Falls back to opaque when nothing less works."""
+    try:
+        for alpha in range(0x80, 0x100):
+            if all(
+                _contrast(sem[role], _composite(sem["bg_dark"], wall, alpha / 255)) >= LOCK_TEXT_MIN
+                for role in LOCK_TEXT_ROLES
+                for wall in ("#000000", "#ffffff", "#808080")
+            ):
+                return f"{alpha:02x}"
+    except (KeyError, ValueError):
+        pass
+    return "ff"
+
+
+def fog_is_dark(bg_dark: str) -> bool:
+    """Is the theme's fog (bg_dark) dark — is black the nearer extreme? Then
+    Hyprland's black dim reads as the fog itself. The contrast midpoint between
+    black and white sits at relative luminance 0.179. Shipped: 10 of 12 themes
+    are dark; linen and paper are light (LANGUAGE.md §8.5)."""
+    if not HEX_RE.fullmatch(str(bg_dark)):
+        return True
+    return _relative_luminance(bg_dark) < 0.179
+
+
 def accessibility_warnings(theme: dict) -> list[str]:
     """Non-fatal guidance for custom themes; shipped themes are held to these in pytest."""
     warnings = []
-    minimums = {"terminal": 9.5, "bar": 12, "launcher": 12, "notify": 11, "gtk": 11}
+    minimums = {"terminal": 9.5, "gtk": 11}
     for role, minimum in minimums.items():
         value = theme.get("font", {}).get(role, FONT_DEFAULTS[role])
         if isinstance(value, (int, float)) and not isinstance(value, bool) and value < minimum:
             warnings.append(f"[font].{role}={value} is below the accessible minimum {minimum}")
-    height = theme.get("params", {}).get("bar_height", 28)
-    if isinstance(height, (int, float)) and not isinstance(height, bool) and height < 28:
-        warnings.append(f"[params].bar_height={height} is below the accessible minimum 28")
     sem = theme.get("sem", {})
     surface = sem.get("bg_normal")
     if surface:
@@ -404,13 +377,12 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
         _pick_on_accent(sem.get("urgent", UGLY), sem.get("bg_dark", UGLY), sem.get("fg_white", UGLY)),
     )
 
-    # Signature HWE animated border: the gradient angle rotates forever so colours
-    # flow around the focused window. Themes only tune it; all shimmer unless a
-    # theme sets border_animate = 0.
     # Typography contract: [font] merged over the nice defaults (the fallback).
     # Unknown keys are almost always typos — surface them loudly, don't swallow.
     font = dict(FONT_DEFAULTS)
     for key, val in theme.get("font", {}).items():
+        if key in RETIRED_FONT_KEYS:
+            continue
         if key not in FONT_DEFAULTS:
             sys.stderr.write(f"[theme] warning: unknown [font] key '{key}' (ignored)\n")
             continue
@@ -419,10 +391,6 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
     params = dict(theme.get("params", {}))
     # Back-compat alias: a few templates historically read params.font (family).
     params["font"] = font["family"]
-    params.setdefault("border_gradient", [sem.get("accent_soft", UGLY), sem.get("accent", UGLY)])
-    params.setdefault("border_angle", 270)
-    params.setdefault("border_animate", 100)   # ds per rotation; higher = quieter, 0 = static
-    params.setdefault("border_inactive", sem.get("bg_lighter", UGLY))
 
     # Translucency, per-theme; defaults preserve historic HWE values. `opacity` is
     # base terminal (kitty) alpha; active/inactive apply to whole windows.
@@ -449,47 +417,6 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
     params.setdefault("blur_size", 6)
     params.setdefault("blur_passes", 3)
 
-    # Waybar geometry — glued & flat by default. `bar_float = true` opts into the
-    # floating "frosted island": edge gap via JSON margins (CSS margin on
-    # window#waybar is unreliable, Waybar #1533) + rounding/border/shadow. The
-    # numeric knobs only take effect while floating.
-    params.setdefault("bar_height", 28)
-    params.setdefault("bar_float", False)
-    params.setdefault("bar_gap", 6)      # top gap when floating
-    params.setdefault("bar_gap_x", 8)    # side gap when floating
-    params.setdefault("bar_radius", 14)  # corner radius when floating
-
-    # Waybar workspace focus indicator — see BAR_WS_INDICATORS. The whole
-    # #workspaces block lives in the generated theme.css (style.css must not
-    # restate it: style.css @imports theme.css, so its own rules would win).
-    params.setdefault("bar_ws_indicator", "underline")
-    if params["bar_ws_indicator"] not in BAR_WS_INDICATORS:
-        sys.exit(
-            f"[theme] '{theme['name']}': unknown bar_ws_indicator "
-            f"'{params['bar_ws_indicator']}'\n[theme] expected one of: "
-            + ", ".join(BAR_WS_INDICATORS)
-        )
-    params["reduced_motion"] = os.environ.get("HWE_REDUCED_MOTION") == "1"
-    params.setdefault("bar_ws_speed", 220)
-    if params["reduced_motion"]:
-        params["bar_ws_speed"] = 0
-    # Enough backing opacity to preserve small-text contrast on arbitrary wallpapers.
-    params.setdefault("bar_opacity", 0.94)
-
-    # Shared geometry and type hierarchy for hyprwe's own interaction surfaces.
-    # Custom themes override only the tokens they need; unknown keys are typos
-    # worth surfacing, just as they are in [font].
-    ui = dict(UI_DEFAULTS)
-    for key, val in theme.get("ui", {}).items():
-        if key not in UI_ROLES:
-            sys.stderr.write(f"[theme] warning: unknown [ui] key '{key}' (ignored)\n")
-            continue
-        ui[key] = val
-    ui.setdefault("radius", params["rounding"] + 8)
-    ui.setdefault("inner_radius", params["rounding"])
-    ui.setdefault("title", round(font["launcher"]) + 8)
-    ui.setdefault("meta", max(10, round(font["launcher"]) - 2))
-
     # Desktop look-and-feel knobs that used to be hardcoded outside the theme:
     #   scheme        — light/dark preference handed to GTK (prefer-dark) and KDE.
     #   anim_speed    — a single multiplier over the window-animation durations in
@@ -511,17 +438,27 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
     # knob (higher = shorter = snappier), and 0 turns animations off entirely
     # (params.anim = None → the template disables the animation group). Clamped to >= 1ds
     # because Hyprland rejects a zero-duration animation.
+    # (Workspaces are not scaled: their 800ms belong to the shell's front of fog.)
     _anim_base = {"windows": 5, "windowsIn": 5, "windowsOut": 4,
-                  "windowsMove": 4, "border": 8, "fade": 6, "workspaces": 5}
+                  "windowsMove": 4, "border": 8, "fade": 6}
     _speed = float(params["anim_speed"])
     params["anim"] = (
         {name: max(1, round(base / _speed)) for name, base in _anim_base.items()}
         if _speed > 0 else None
     )
 
-    # Absolute path to the repo's scripts/ so generated configs (e.g. the waybar
-    # cpu/ram/temp modules) can reference helper scripts wherever HWE lives.
+    # Absolute path to the repo's scripts/ so generated configs (hyprlock's lock
+    # state line) can reference helper scripts wherever HWE lives.
     scripts_dir = str(Path(__file__).resolve().parent)
+    # The access screens' even fog (hyprlock alpha hex; SDDM opacity): see lock_fog().
+    fog = lock_fog(sem)
+    # The veil over inactive windows (theme.lua): a dark fog is Hyprland's black dim;
+    # a light one cannot be dimmed into, so there the inactive window grows more
+    # translucent instead and sinks into the light fog the shell lays under it —
+    # this overrides a theme's own inactive_opacity, which would cancel the veil.
+    dark = fog_is_dark(sem.get("bg_dark", UGLY))
+    if not dark:
+        params["inactive_opacity"] = round(max(0.5, float(params["active_opacity"]) - 0.24), 4)
 
     # [palette] is the theme's private workbench and no template reads it, so it
     # is deliberately NOT put in the render context: injecting a free-form,
@@ -529,7 +466,8 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
     # template that wants it will fail loudly on StrictUndefined — the signal to
     # add it here AND tighten its check — rather than smuggle syntax silently.
     return {"name": theme["name"], "sem": sem, "params": params, "font": font,
-            "ui": ui, "scripts_dir": scripts_dir}
+            "scripts_dir": scripts_dir, "lock_fog": fog, "fog_dark": dark,
+            "lock_fog_opacity": f"{int(fog, 16) / 255:.3f}"}
 
 
 # ── Jinja filters for the various config colour syntaxes ───────────────────
@@ -546,16 +484,6 @@ def _rgb(c: str) -> str:
 def _rgba(c: str, alpha: str = "ff") -> str:
     """'#cba6f7' -> 'rgba(cba6f7ff)' (Hyprland, alpha as 2 hex digits)."""
     return f"rgba({_noh(c)}{alpha})"
-
-
-def _hexa(c: str, alpha: float = 1.0) -> str:
-    """'#cba6f7', 0.93 -> '#cba6f7ed' (CSS #RRGGBBAA — rofi and other CSS-ish parsers).
-
-    Distinct from `rgba`, which emits Hyprland's `rgba(cba6f7ed)` — same idea, wrong
-    syntax for anything that speaks CSS.
-    """
-    a = max(0, min(255, round(float(alpha) * 255)))
-    return f"#{_noh(c)}{a:02x}"
 
 
 def _kcol(c: str) -> str:
@@ -601,7 +529,6 @@ def make_env(templates_dir: Path) -> Environment:
     env.filters["noh"] = _noh
     env.filters["rgb"] = _rgb
     env.filters["rgba"] = _rgba
-    env.filters["hexa"] = _hexa
     env.filters["kcol"] = _kcol
     env.filters["lua"] = _lua
     return env

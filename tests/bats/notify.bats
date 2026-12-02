@@ -9,7 +9,7 @@ setup() {
     export TEST_LOG="$BATS_TEST_TMPDIR/notify.log"
 }
 
-@test "notify uses mako categories and semantic urgency" {
+@test "notify uses hwe categories and semantic urgency" {
     run bash -c '
         HWE_ROOT="$HWE_REPO_ROOT"
         source "$HWE_ROOT/lib/common.sh"

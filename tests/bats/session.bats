@@ -58,7 +58,8 @@ setup() {
     assert_success
     refute_output --partial "unexpected-notify"
     assert_output --partial 'hl.dsp.submap("session")'
-    run grep -F '"hyprland/submap"' "$HWE_ROOT/templates/waybar/config.jsonc.j2"
+    # the band shows the held keys while the submap is on (config/quickshell/hwe/Mode.qml)
+    run grep -F 'ev.name === "submap"' "$HWE_ROOT/config/quickshell/hwe/Mode.qml"
     assert_success
 }
 

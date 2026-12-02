@@ -79,7 +79,7 @@ def test_a_font_family_may_not_smuggle_control_characters(render_theme, minimal_
 
 
 # A newline injects a Hyprland directive and is caught above; these are the OTHER
-# escapes that matter once a value lands in a rofi .rasi / waybar .css, where a
+# escapes that matter once a value lands in a GTK/Qt .css, where a
 # `/* */` block comment or a double-quoted value is the enclosing context. The
 # name reaches every file's header comment; the family reaches quoted font values.
 @pytest.mark.parametrize(
@@ -98,7 +98,7 @@ def test_a_theme_name_cannot_break_out_of_a_comment_or_value(render_theme, minim
     """`name` is interpolated into every generated file's header comment — a `/* */`
     block in the rasi/CSS ones — so a comment-closing sequence would turn the rest
     of the line into live config. The compositor's `#`-comments are safe (newline,
-    already barred, is the only escape there); rofi and waybar are not."""
+    already barred, is the only escape there); CSS is not."""
     minimal_theme["name"] = value
     assert any(p.startswith("name ") for p in render_theme.check_values(minimal_theme))
 
@@ -108,8 +108,8 @@ def test_a_theme_name_cannot_break_out_of_a_comment_or_value(render_theme, minim
     ['Iosevka " ; injected: x ; "', "Font */ x", "Font ; x", "Font { x }", "Back \\ slash"],
 )
 def test_a_font_family_cannot_break_out_of_a_quoted_value(render_theme, minimal_theme, value):
-    """rofi/waybar render the family inside double quotes — `font: "<family> 11";` —
-    so a `"` (or a rasi/CSS structural char) escapes into a live declaration."""
+    """CSS-ish files render the family inside double quotes — `font: "<family> 11";`
+    — so a `"` (or a CSS structural char) escapes into a live declaration."""
     minimal_theme["font"] = {"family": value}
     assert any("font.family" in p for p in render_theme.check_values(minimal_theme))
 
@@ -127,18 +127,14 @@ def test_ordinary_punctuation_in_name_and_family_still_passes(render_theme, mini
     [
         ("rounding", "10"),        # a string where a number belongs
         ("blur_size", True),       # bool is an int in Python — it must not read as 1
-        ("bar_float", 1),          # ...and the reverse
+        ("scheme", "dusk"),        # not one of the documented choices
         ("opacity", 1.4),          # alpha is 0..1
         ("opacity", -0.1),
         ("opacity", float("nan")), # nan compares False both ways — must be caught
         ("rounding", float("inf")),  # inf slips any UNbounded param's checks
         ("rounding", float("nan")),
-        ("border_angle", 400),     # degrees
-        ("border_inactive", "nope"),
-        ("border_gradient", "#ffffff"),        # a bare colour, not a list
-        ("border_gradient", []),               # nothing to render
-        ("border_gradient", ["#ffffff", "x"]), # one bad stop spoils it
-        ("bar_ws_indicator", "slide"),         # not a documented indicator
+        ("anim_speed", -1),        # a negative speed
+        ("inactive_opacity", 2),   # alpha is 0..1
     ],
 )
 def test_a_malformed_param_is_rejected(render_theme, minimal_theme, key, value):
@@ -211,10 +207,10 @@ def test_lenient_substitutes_the_loud_placeholder(render_theme, minimal_theme):
 
 
 def test_font_defaults_fill_the_keys_a_theme_omits(render_theme, minimal_theme):
-    minimal_theme["font"] = {"bar": 14}
+    minimal_theme["font"] = {"terminal": 11}
     ctx = render_theme.build_context(minimal_theme, lenient=False)
-    assert ctx["font"]["bar"] == 14
-    assert ctx["font"]["terminal"] == render_theme.FONT_DEFAULTS["terminal"]
+    assert ctx["font"]["terminal"] == 11
+    assert ctx["font"]["gtk"] == render_theme.FONT_DEFAULTS["gtk"]
     assert ctx["font"]["family"] == render_theme.FONT_DEFAULTS["family"]
 
 
@@ -232,51 +228,6 @@ def test_params_font_stays_aliased_to_the_family(render_theme, minimal_theme):
     assert ctx["params"]["font"] == "Iosevka"
 
 
-def test_ui_tokens_derive_a_consistent_geometry_and_type_scale(render_theme, minimal_theme):
-    minimal_theme["params"] = {"rounding": 12}
-    minimal_theme["font"] = {"launcher": 14}
-    ui = render_theme.build_context(minimal_theme, lenient=False)["ui"]
-    assert ui["width"] == render_theme.UI_DEFAULTS["width"]
-    assert ui["radius"] == 20 and ui["inner_radius"] == 12
-    assert ui["title"] == 22 and ui["meta"] == 12
-
-
-def test_a_theme_may_override_only_the_ui_tokens_it_needs(render_theme, minimal_theme):
-    minimal_theme["ui"] = {"width": 900, "row_padding": 16, "radius": 4}
-    ui = render_theme.build_context(minimal_theme, lenient=False)["ui"]
-    assert ui["width"] == 900 and ui["row_padding"] == 16 and ui["radius"] == 4
-    assert ui["padding"] == render_theme.UI_DEFAULTS["padding"]
-
-
-def test_an_unknown_ui_key_warns_and_is_dropped(render_theme, minimal_theme, capsys):
-    minimal_theme["ui"] = {"widht": 900}
-    ctx = render_theme.build_context(minimal_theme, lenient=False)
-    assert "widht" not in ctx["ui"]
-    assert "unknown [ui] key" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize("value", [-1, True, "24", float("nan")])
-def test_a_malformed_ui_token_is_rejected(render_theme, minimal_theme, value):
-    minimal_theme["ui"] = {"padding": value}
-    assert any("ui.padding" in p for p in render_theme.check_values(minimal_theme))
-
-
-def test_ui_tokens_thread_into_the_command_center(render_theme, minimal_theme, templates_dir, tmp_path):
-    minimal_theme["ui"] = {
-        "width": 900, "padding": 30, "gap": 18, "row_padding": 16,
-        "row_gap": 8, "border": 2, "radius": 20, "inner_radius": 12,
-        "title": 24, "meta": 11,
-    }
-    out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
-    rasi = (out / "rofi" / "center.rasi").read_text()
-    for declaration in (
-        "width:            900px", "padding:          30px", "spacing:          18px",
-        "padding:          16px 15px", "spacing:          8px", "border:           2px",
-        "border-radius:    20px", "border-radius:    12px", " 24\";", " 11\";",
-    ):
-        assert declaration in rasi
-
-
 def test_unfocused_opacity_is_derived_from_opacity(render_theme, minimal_theme):
     minimal_theme["params"] = {"opacity": 0.90}
     ctx = render_theme.build_context(minimal_theme, lenient=False)
@@ -291,27 +242,6 @@ def test_a_theme_may_pin_active_and_inactive_opacity(render_theme, minimal_theme
     ctx = render_theme.build_context(minimal_theme, lenient=False)
     assert ctx["params"]["active_opacity"] == pytest.approx(0.80)
     assert ctx["params"]["inactive_opacity"] == pytest.approx(0.80)
-
-
-def test_border_gradient_defaults_to_the_accent_pair(render_theme, minimal_theme):
-    minimal_theme["sem"]["accent"] = "#aaaaaa"
-    minimal_theme["sem"]["accent_soft"] = "#bbbbbb"
-    ctx = render_theme.build_context(minimal_theme, lenient=False)
-    assert ctx["params"]["border_gradient"] == ["#bbbbbb", "#aaaaaa"]
-
-
-@pytest.mark.parametrize("indicator", ["glow", "underline", "pill", "dot"])
-def test_every_documented_ws_indicator_is_accepted(render_theme, minimal_theme, indicator):
-    minimal_theme["params"] = {"bar_ws_indicator": indicator}
-    ctx = render_theme.build_context(minimal_theme, lenient=False)
-    assert ctx["params"]["bar_ws_indicator"] == indicator
-
-
-def test_an_unknown_ws_indicator_fails_loud(render_theme, minimal_theme):
-    minimal_theme["params"] = {"bar_ws_indicator": "slide"}
-    with pytest.raises(SystemExit) as exc:
-        render_theme.build_context(minimal_theme, lenient=False)
-    assert "unknown bar_ws_indicator" in str(exc.value)
 
 
 def test_transparent_is_always_available_to_templates(render_theme, minimal_theme):
@@ -331,26 +261,10 @@ def test_rgb_and_rgba_use_hyprland_syntax(render_theme):
     assert render_theme._rgba("#cba6f7", "80") == "rgba(cba6f780)"
 
 
-def test_hexa_emits_css_rrggbbaa(render_theme):
-    assert render_theme._hexa("#cba6f7", 1.0) == "#cba6f7ff"
-    assert render_theme._hexa("#cba6f7", 0.0) == "#cba6f700"
-    assert render_theme._hexa("#cba6f7", 0.5) == "#cba6f780"
-
-
-def test_hexa_clamps_alpha_out_of_range(render_theme):
-    assert render_theme._hexa("#000000", 2.5) == "#000000ff"
-    assert render_theme._hexa("#000000", -1) == "#00000000"
-
-
 def test_kcol_emits_kde_decimal_triples(render_theme):
     assert render_theme._kcol("#cba6f7") == "203,166,247"
     assert render_theme._kcol("#000000") == "0,0,0"
     assert render_theme._kcol("#ffffff") == "255,255,255"
-
-
-def test_hexa_and_rgba_are_not_interchangeable(render_theme):
-    """The two dialects look alike and get mixed up; keep them pinned apart."""
-    assert render_theme._hexa("#cba6f7", 1.0) != render_theme._rgba("#cba6f7")
 
 
 # ── Rendering ─────────────────────────────────────────────────────────────
@@ -366,8 +280,8 @@ def test_render_drops_the_j2_suffix_and_keeps_the_tree(
 ):
     render_theme.render_all(minimal_theme, templates_dir, tmp_path, lenient=False)
     assert not list(tmp_path.rglob("*.j2")), "a rendered file kept its .j2 suffix"
-    # templates/waybar/colors.css.j2 -> <out>/waybar/colors.css
-    assert (tmp_path / "waybar" / "colors.css").exists()
+    # templates/quickshell/hwe/theme.json.j2 -> <out>/quickshell/hwe/theme.json
+    assert (tmp_path / "quickshell" / "hwe" / "theme.json").exists()
 
 
 def test_render_is_deterministic(render_theme, minimal_theme, templates_dir, tmp_path):
@@ -480,7 +394,7 @@ def test_every_shipped_theme_declares_the_full_font_block(render_theme, theme_pa
     )
 
 
-# ── New customization surface: on_accent, scheme, anim_speed, bar_opacity, ────
+# ── New customization surface: on_accent, scheme, anim_speed, ─────────────────
 # theme names, ui_family. These pin the derivations and the template threading so
 # a future refactor can't quietly drop a knob.
 def _render(render_theme, theme, templates_dir, tmp_path):
@@ -570,59 +484,6 @@ def test_anim_speed_zero_means_no_animations(render_theme, minimal_theme, templa
     assert "hl.animation" not in lua
 
 
-# bar_opacity — enough backing to keep text readable over arbitrary wallpapers.
-def test_bar_opacity_defaults_to_the_accessible_value(render_theme, minimal_theme):
-    assert render_theme.build_context(minimal_theme, lenient=False)["params"]["bar_opacity"] == 0.94
-
-
-def test_bar_opacity_threads_into_the_bar_backdrop(render_theme, minimal_theme, templates_dir, tmp_path):
-    minimal_theme["params"]["bar_opacity"] = 0.5
-    out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
-    assert "alpha(@bg_dark, 0.5)" in (out / "waybar" / "theme.css").read_text()
-
-
-def test_light_scheme_gives_status_icons_a_contrasting_tray_chip(
-    render_theme, minimal_theme, templates_dir, tmp_path
-):
-    minimal_theme["params"]["scheme"] = "light"
-    out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
-    css = (out / "waybar" / "theme.css").read_text()
-    tray = css.split("#tray {", 1)[1].split("}", 1)[0]
-    assert "color: @on_accent" in tray
-    assert "background: @accent" in tray
-    assert "border-radius: 6px" in tray
-    assert "color: @on_accent" in css.split("#tray image {", 1)[1].split("}", 1)[0]
-
-
-def test_dark_scheme_keeps_the_tray_on_the_bar_backdrop(
-    render_theme, minimal_theme, templates_dir, tmp_path
-):
-    out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
-    css = (out / "waybar" / "theme.css").read_text()
-    tray = css.split("#tray {", 1)[1].split("}", 1)[0]
-    assert "color: @fg_normal" in tray
-    assert "background: transparent" in tray
-    assert "border-radius: 0px" in tray
-
-
-def test_waybar_motion_defaults_to_a_calm_transition(render_theme, minimal_theme, templates_dir, tmp_path, monkeypatch):
-    monkeypatch.delenv("HWE_REDUCED_MOTION", raising=False)
-    params = render_theme.build_context(minimal_theme, lenient=False)["params"]
-    assert params["bar_ws_speed"] == 220 and params["reduced_motion"] is False
-    css = (_render(render_theme, minimal_theme, templates_dir, tmp_path) / "waybar" / "theme.css").read_text()
-    assert "transition: all 220ms ease" in css
-    assert "transition: color 0.2s ease" in css
-
-
-def test_reduced_motion_disables_all_waybar_transitions(render_theme, minimal_theme, templates_dir, tmp_path, monkeypatch):
-    monkeypatch.setenv("HWE_REDUCED_MOTION", "1")
-    params = render_theme.build_context(minimal_theme, lenient=False)["params"]
-    assert params["bar_ws_speed"] == 0 and params["reduced_motion"] is True
-    css = (_render(render_theme, minimal_theme, templates_dir, tmp_path) / "waybar" / "theme.css").read_text()
-    assert "transition: all 0ms ease" in css
-    assert "transition: color" not in css
-
-
 # Desktop theme names + the UI font family.
 def test_theme_names_and_ui_family_thread_into_gtk(render_theme, minimal_theme, templates_dir, tmp_path):
     minimal_theme["params"].update(gtk_theme="Adw-Dark", icon_theme="Papirus")
@@ -678,17 +539,13 @@ def test_the_new_families_are_validated_like_the_text_font(render_theme, minimal
 def test_every_text_surface_renders_the_whole_chain(
     render_theme, minimal_theme, templates_dir, tmp_path
 ):
-    """Bar, launcher, notifications and the lock screen all draw icons, so each
-    must name the fallback AND the icon family — dropping either is how tofu
-    gets shipped."""
+    """The desktop shell and the lock screen draw icons, so each must name the
+    fallback AND the icon family — dropping either is how tofu gets shipped."""
     minimal_theme["font"] = {
         "family": "TestMono", "fallback_family": "FallbackMono", "icon_family": "IconGlyphs",
     }
     out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
-    surfaces = [
-        "waybar/theme.css", "mako/config", "rofi/theme.rasi", "rofi/center.rasi",
-        "rofi/powermenu.rasi", "rofi/keys.rasi", "hypr/hyprlock.conf",
-    ]
+    surfaces = ["quickshell/hwe/theme.json", "hypr/hyprlock.conf"]
     for rel in surfaces:
         text = (out / rel).read_text()
         assert "FallbackMono" in text, f"{rel} lost the fallback family"
@@ -725,12 +582,15 @@ def test_lua_serialization_escapes_executable_looking_strings(render_theme):
 
 
 def test_hyprland_theme_is_a_single_lua_module(render_theme, minimal_theme, templates_dir, tmp_path):
-    minimal_theme["params"]["border_gradient"] = ["#010203", "#a0b0c0"]
+    minimal_theme["sem"]["fg_dim"] = "#a0b0c0"
     out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
     lua = (out / "hypr" / "theme.lua").read_text()
     assert "hl.config({" in lua
-    assert 'colors = { "rgba(010203ff)", "rgba(a0b0c0ff)" }' in lua
-    assert "angle =" in lua
+    # the border is the fog's: neutral fg_dim, dissolving downward — not a frame
+    assert 'colors = { "rgba(a0b0c04d)", "rgba(a0b0c00a)" }' in lua
+    assert 'colors = { "rgba(a0b0c033)", "rgba(a0b0c008)" }' in lua
+    assert "angle = 90" in lua
+    assert "borderangle" not in lua
     assert "hl.window_rule({" in lua
     assert 'opacity = "0.94 0.9 1.0"' in lua
     assert 'bezier = "wind"' in lua
@@ -749,20 +609,6 @@ def test_successful_render_removes_legacy_hyprlang_outputs(
     render_theme.render_all(minimal_theme, templates_dir, out, lenient=False)
     assert not (out / "hypr" / "colors.conf").exists()
     assert not (out / "hypr" / "theme.conf").exists()
-
-
-def test_mako_uses_the_current_icon_radius_option(render_theme, minimal_theme, templates_dir, tmp_path):
-    out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
-    config = (out / "mako" / "config").read_text()
-    assert "icon-border-radius=8" in config
-    assert "\nicon-radius=" not in config
-
-
-def test_mako_separates_block_margins_from_notification_gaps(render_theme, minimal_theme, templates_dir, tmp_path):
-    out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
-    config = (out / "mako" / "config").read_text()
-    assert "outer-margin=15,15,0,10" in config
-    assert "margin=0,0,10,0" in config
 
 
 def test_render_failure_leaves_every_live_file_unchanged(render_theme, minimal_theme, tmp_path):
@@ -791,3 +637,72 @@ def test_atomic_write_replaces_the_complete_file(render_theme, tmp_path):
     render_theme._atomic_write(dest, "hl.config({ general = { border_size = 2 } })\n")
     assert dest.read_text() == "hl.config({ general = { border_size = 2 } })\n"
     assert not list(tmp_path.glob(".theme.lua.*"))
+
+
+# ── The fog language's compositor half and the shell's theme ─────────────
+def test_a_dark_fog_is_hyprlands_dim(render_theme, minimal_theme, templates_dir, tmp_path):
+    minimal_theme["sem"]["bg_dark"] = "#0a0a1a"
+    minimal_theme["params"] = {"opacity": 0.9}
+    ctx = render_theme.build_context(minimal_theme, lenient=False)
+    assert ctx["fog_dark"] is True
+    assert ctx["params"]["inactive_opacity"] == pytest.approx(0.86)
+    lua = (_render(render_theme, minimal_theme, templates_dir, tmp_path) / "hypr" / "theme.lua").read_text()
+    assert "dim_inactive = true" in lua and "dim_strength = 0.42" in lua
+
+
+def test_a_light_fog_veils_by_translucency(render_theme, minimal_theme, templates_dir, tmp_path):
+    """Black dim on a light fog would darken, not veil: the inactive window grows
+    translucent instead — even over a theme's own pinned inactive_opacity."""
+    minimal_theme["sem"]["bg_dark"] = "#cdc7b6"
+    minimal_theme["params"] = {"opacity": 0.94, "inactive_opacity": 0.9}
+    ctx = render_theme.build_context(minimal_theme, lenient=False)
+    assert ctx["fog_dark"] is False
+    assert ctx["params"]["inactive_opacity"] == pytest.approx(0.70)
+    lua = (_render(render_theme, minimal_theme, templates_dir, tmp_path) / "hypr" / "theme.lua").read_text()
+    assert "dim_inactive = false" in lua
+    assert 'opacity = "0.94 0.7 1.0"' in lua
+
+
+def test_the_light_veil_never_fades_a_window_below_half(render_theme, minimal_theme):
+    minimal_theme["sem"]["bg_dark"] = "#ffffff"
+    minimal_theme["params"] = {"opacity": 0.6}
+    assert render_theme.build_context(minimal_theme, lenient=False)["params"]["inactive_opacity"] == 0.5
+
+
+@pytest.mark.parametrize(("bg", "dark"), [("#050505", True), ("#123456", True),
+                                          ("#cdc7b6", False), ("#dde1e8", False)])
+def test_the_fog_is_dark_where_black_is_the_nearer_extreme(render_theme, bg, dark):
+    assert render_theme.fog_is_dark(bg) is dark
+
+
+def test_the_shell_gets_the_theme_as_json(render_theme, minimal_theme, templates_dir, tmp_path):
+    import json
+    minimal_theme["sem"]["accent"] = "#ff2d6b"
+    minimal_theme["font"] = {"family": "TestMono"}
+    out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
+    data = json.loads((out / "quickshell" / "hwe" / "theme.json").read_text())
+    assert data["name"] == "test-theme"
+    assert data["sem"]["accent"] == "#ff2d6b"
+    assert data["font"]["family"] == "TestMono"
+    assert data["dark_fog"] is True
+
+
+def test_a_theme_name_stays_inert_in_the_shells_json(render_theme, minimal_theme, templates_dir, tmp_path):
+    import json
+    minimal_theme["name"] = 'Mocha (2026) — "warm"'
+    out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
+    data = json.loads((out / "quickshell" / "hwe" / "theme.json").read_text())
+    assert data["name"] == 'Mocha (2026) — "warm"'
+
+
+def test_retired_keys_of_older_themes_are_ignored_quietly(render_theme, minimal_theme, capsys):
+    """Themes written for HWE before the shell carry waybar/rofi/mako sizes, a
+    [ui] table and a rotating border; they must still load, without a warning
+    on every apply."""
+    minimal_theme["font"] = {"bar": 12, "launcher": 12, "notify": 11}
+    minimal_theme["ui"] = {"width": 900}
+    minimal_theme["params"] = {"bar_height": 28, "border_gradient": ["#ffffff"], "bar_ws_indicator": "x"}
+    assert render_theme.check_values(minimal_theme) == []
+    ctx = render_theme.build_context(minimal_theme, lenient=False)
+    assert "bar" not in ctx["font"]
+    assert capsys.readouterr().err == ""

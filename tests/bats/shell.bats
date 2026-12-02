@@ -48,6 +48,36 @@ shell_fn() {
     assert_output --partial "export BEFORE=1"
     assert_output --partial "export AFTER=2"
     [[ "$(grep -Fxc '# >>> HWE zsh >>>' "$TEST_HOME/.zshenv")" == 1 ]]
+    [[ "$(grep -Fxc '# <<< HWE zsh <<<' "$TEST_HOME/.zshenv")" == 1 ]]
+}
+
+@test "install after install after install keeps one whole block" {
+    printf 'export BEFORE=1\n' > "$TEST_HOME/.zshenv"
+    shell_fn _zshenv_install_block
+    shell_fn _zshenv_install_block
+    run shell_fn _zshenv_install_block
+    assert_success
+    run cat "$TEST_HOME/.zshenv"
+    assert_output "$(printf 'export BEFORE=1\n\n# >>> HWE zsh >>>\nexport ZDOTDIR="$HOME/.config/zsh"\n# <<< HWE zsh <<<')"
+}
+
+# Installers 2.0–2.2 dropped the end marker when they rewrote the block.
+@test "a block left without its end marker heals, and the lines after it stay" {
+    printf 'export BEFORE=1\n# >>> HWE zsh >>>\nexport ZDOTDIR="$HOME/.config/zsh"\nexport AFTER=2\n' \
+        > "$TEST_HOME/.zshenv"
+    run shell_fn _zshenv_install_block
+    assert_success
+    run cat "$TEST_HOME/.zshenv"
+    assert_output "$(printf 'export BEFORE=1\n# >>> HWE zsh >>>\nexport ZDOTDIR="$HOME/.config/zsh"\n# <<< HWE zsh <<<\nexport AFTER=2')"
+}
+
+@test "uninstall of a block without its end marker keeps the lines after it" {
+    printf 'export BEFORE=1\n# >>> HWE zsh >>>\nexport ZDOTDIR="$HOME/.config/zsh"\nexport AFTER=2\n' \
+        > "$TEST_HOME/.zshenv"
+    run shell_fn _zshenv_remove_block
+    assert_success
+    run cat "$TEST_HOME/.zshenv"
+    assert_output "$(printf 'export BEFORE=1\nexport AFTER=2')"
 }
 
 @test "uninstall removes only the managed block and later user edits survive" {

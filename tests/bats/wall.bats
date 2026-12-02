@@ -217,7 +217,7 @@ hwe_wall() {
         _wall_theme() { echo testtheme; }
         HWE_WALL_LINK="$BATS_TEST_TMPDIR/no-current.wall"
         HWE_WALL_THUMBS="$BATS_TEST_TMPDIR/thumbs"
-        rofi() { return 1; }
+        pick() { return 1; }
         convert() { printf "%s\n" "$1" >> "$BATS_TEST_TMPDIR/convert.log"; return 1; }
         wall_pick
     '

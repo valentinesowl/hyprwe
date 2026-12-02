@@ -280,12 +280,3 @@ _scratch_skel_evolve() {
     run grep -qF '~/.config/hwe/hypr.lua' "$HWE_ROOT/config/hypr/monitors.lua"
     assert_success
 }
-
-@test "the waybar skeleton survives the merge it is written for" {
-    # It ships with comments and an empty object: valid JSONC, and a no-op merge.
-    local gen="$BATS_TEST_TMPDIR/config.jsonc"
-    printf '{"layer": "top", "modules-right": ["clock"]}\n' > "$gen"
-    run python3 "$HWE_ROOT/scripts/wbmerge.py" "$gen" "$SKEL/waybar.jsonc"
-    assert_success
-    assert_output --partial '"clock"'
-}

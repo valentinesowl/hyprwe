@@ -6,7 +6,7 @@ setup() {
     load 'helper'
     hwe_setup
     export HWE_SESSION_DIR="$BATS_TEST_TMPDIR/sessions"
-    export ROFI_INPUT="$BATS_TEST_TMPDIR/rofi-input"
+    export PICK_INPUT="$BATS_TEST_TMPDIR/pick-input"
 }
 
 center_fn() {
@@ -27,7 +27,7 @@ center_fn() {
     ' _ "$@"
 }
 
-@test "center help explains the entry point without opening rofi" {
+@test "center help explains the entry point without opening a picker" {
     run --separate-stderr hwe center help
     assert_success
     [[ "$stderr" == *"hwe center [themes|sessions|system|vm|tools]"* ]]
@@ -45,15 +45,15 @@ center_fn() {
         set -euo pipefail
         source "$HWE_ROOT/lib/common.sh"
         source "$HWE_ROOT/lib/center.sh"
-        rofi() {
-            cat > "$ROFI_INPUT"
+        pick() {
+            cat > "$PICK_INPUT"
             printf "2\n"
         }
         _center_menu "prompt" "message" "first" "second" "third"
     '
     assert_success
     assert_output "2"
-    run cat "$ROFI_INPUT"
+    run cat "$PICK_INPUT"
     assert_output $'first\nsecond\nthird'
 }
 
@@ -62,7 +62,7 @@ center_fn() {
         set -euo pipefail
         source "$HWE_ROOT/lib/common.sh"
         source "$HWE_ROOT/lib/center.sh"
-        rofi() { cat >/dev/null; printf "8\n"; }
+        pick() { cat >/dev/null; printf "8\n"; }
         _center_menu "prompt" "message" "only row"
     '
     assert_failure
@@ -76,7 +76,7 @@ center_fn() {
         source "$HWE_ROOT/lib/center.sh"
         need() { :; }
         pgrep() { return 1; }
-        rofi() { cat >/dev/null; return 1; }
+        pick() { cat >/dev/null; return 1; }
         _center_run() { echo "must-not-run"; }
         center_main
     '
@@ -169,11 +169,11 @@ center_fn() {
         source "$HWE_ROOT/lib/common.sh"
         source "$HWE_ROOT/lib/center.sh"
         _center_capture() { printf "drift detected\n"; return 1; }
-        rofi() { cat > "$ROFI_INPUT"; return 1; }
+        pick() { cat > "$PICK_INPUT"; return 1; }
         _center_report "System / health" doctor --report
     '
     assert_success
-    run cat "$ROFI_INPUT"
+    run cat "$PICK_INPUT"
     assert_output "drift detected"
 }
 

@@ -28,8 +28,10 @@ inspect, personalize and test it — on a real machine or in a disposable VM.
 
 ## Why hyprwe
 
-- **A complete desktop** — Hyprland, Waybar, Rofi, Kitty, Mako, Hyprlock, Hypridle and SDDM,
-  with coherent defaults and a modular Lua configuration for Hyprland 0.57+.
+- **A complete desktop in one language** — Hyprland and hyprwe's own Quickshell shell: a
+  band of fog instead of a bar, notifications told on its line, the launcher and every picker
+  in the same fog; plus Kitty, Hyprlock, Hypridle and SDDM, with a modular Lua configuration
+  for Hyprland 0.57+.
 - **A theme compiler, not a collection of colour files** — one `theme.toml` renders the whole
   desktop. Twelve themes are included, with AA-checked text contrast and live theme switching.
 - **Named session snapshots** — save and restore applications, workspaces and window geometry
@@ -61,8 +63,8 @@ Run the installer from a **TTY** (`Ctrl+Alt+F2`), not from a running graphical s
 Existing configuration files are preserved as `*.hwe-bak`. Changes to the login shell,
 networking and NVIDIA setup can be opted out.
 
-After installation, log in and press `SUPER + SHIFT + Up` for the Control Shelf,
-`SUPER + A` for the command center, or `SUPER + /` for the keybinding cheatsheet.
+After installation, log in and press `SUPER + A` for the command center
+or `SUPER + /` for the keybinding cheatsheet.
 
 [Installation options, Ubuntu sources, GPU details and rollback →](docs/INSTALL.md)
 
@@ -90,7 +92,6 @@ HWE_VM_DISTRO=ubuntu ./bin/hwe vm up --uncommitted
 
 | Command | What it does |
 |---|---|
-| `hwe control` | open the live Control Shelf for appearance, sessions and system state |
 | `hwe center` | open themes, sessions, health checks, VM rehearsal and desktop tools |
 | `hwe theme pick` | choose and apply a theme |
 | `hwe session save 1` / `hwe session restore 1` | save or restore a desktop session |
@@ -125,10 +126,9 @@ Machine-specific settings live in `~/.config/hwe/`, outside the checkout. Custom
 
 `v2.2.0` is the current release. Arch with Hyprland 0.57.2 is the verified reference target;
 Ubuntu 27.04 remains experimental and has not passed the full release VM matrix.
-NVIDIA setup is still unverified on real hardware.
 
-The full suite currently covers **982 Python tests and 321 Bats tests**, with clean Arch and
-Ubuntu VM deployments verified end-to-end in their tested x86_64 libvirt/QEMU configurations.
+The full suite currently covers **982 Python tests and 321 Bats tests**. Deployment was verified
+end-to-end in VMs and on real hardware.
 
 ## License
 

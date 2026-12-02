@@ -19,9 +19,9 @@ warn()  { printf '%s\n' "${C_YELLOW}warn${C_RESET} $*" >&2; }
 err()   { printf '%s\n' "${C_RED}fail${C_RESET} $*" >&2; }
 die()   { err "$*"; exit 1; }
 
-# Best-effort graphical feedback through mako's themed, rounded notifications.
-# Never use Hyprland's built-in popup: its translucent rectangle obscures the UI.
-# A missing notification daemon is normal for CLI use and never changes the caller's rc.
+# Best-effort graphical feedback, told on the desktop shell's line (its notification
+# server). Never use Hyprland's built-in popup: its translucent rectangle obscures the
+# UI. A missing notification server is normal for CLI use and never changes the rc.
 notify() {
     local level="${1:-info}" title="${2:-HWE}" body="${3:-}"
     local urgency=normal timeout=4000
@@ -36,6 +36,29 @@ notify() {
     notify-send --app-name=HWE --urgency="$urgency" --expire-time="$timeout" \
         --hint="string:category:hwe-$level" "$title" "$body" >/dev/null 2>&1 || true
     return 0
+}
+
+# --- The desktop shell ----------------------------------------------------
+# config/quickshell/hwe (deployed into ~/.config/quickshell) is HWE's band,
+# notifications, levels, launcher and every picker. quickshell finds it by name;
+# QS_CONFIG_PATH — a developer's or a test's copy of the shell — wins when set.
+_shell_qs() {
+    if [[ -n "${QS_CONFIG_PATH:-}" ]]; then
+        quickshell "$@"
+    else
+        QS_CONFIG_NAME=hwe quickshell "$@"
+    fi
+}
+_shell_ipc() { _shell_qs ipc call "$@"; }
+_shell_running() {
+    command -v quickshell >/dev/null 2>&1 && _shell_ipc picker ping >/dev/null 2>&1
+}
+
+# Ask the user to choose in the shell's picker (scripts/pick.py lists the options).
+# Rows on stdin; prints the answer. 1 = cancelled, 2 = the shell is not running.
+# The key that opened a picker, pressed again, closes it — the shell does that.
+pick() {
+    python3 -I "$HWE_ROOT/scripts/pick.py" "$@"
 }
 
 # Ask a yes/no question (default No). Auto-yes when HWE_ASSUME_YES=1.
@@ -84,10 +107,9 @@ source "$HWE_ROOT/lib/hyprland.sh"
 
 # --- The personal layer ---------------------------------------------------
 # ~/.config/hwe/ holds what is YOURS rather than HWE's: the settings that differ
-# per machine and per person — displays, keybinds, extra packages, the bar's
-# composition. It sits OUTSIDE the checkout on purpose. The repo is deployed by
-# symlink, so a tweak made in place would be a change to a tracked file, and
-# `hwe update`'s fast-forward pull refuses to run on a dirty tree — personalising
+# per machine and per person — displays, keybinds, extra packages. It sits
+# OUTSIDE the checkout on purpose. The repo is deployed by symlink, so a tweak
+# made in place would be a change to a tracked file, and `hwe update`'s fast-forward pull refuses to run on a dirty tree — personalising
 # the machine would cost you the ability to update it. Here, neither can happen:
 # `git status` stays clean, a pull can never conflict, and replacing the clone
 # does not take your settings with it.
@@ -96,7 +118,6 @@ source "$HWE_ROOT/lib/hyprland.sh"
 #   hypr.lua            required last by hyprland.lua — displays, input, binds
 #   packages.lst        extra packages for this machine (pacman)
 #   packages-aur.lst    same, from the AUR
-#   waybar.jsonc        bar composition, deep-merged over the generated config
 #
 # Overridable like the theme roots, so the tests can exercise the layer without
 # writing into the live ~/.config of whoever runs them.

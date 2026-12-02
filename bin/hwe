@@ -37,17 +37,18 @@ ${C_BOLD}Commands:${C_RESET}
   ${C_CYAN}update${C_RESET} [--check]
               Pull the repo and reconcile this machine (configs, theme, packages)
   ${C_CYAN}uninstall${C_RESET} Revert config symlinks + login shell (leaves packages/services)
-  ${C_CYAN}control${C_RESET}   Toggle the bottom Control Shelf (SUPER+SHIFT+Up)
   ${C_CYAN}center${C_RESET} [themes|sessions|system|vm|tools]
               Keyboard-driven command center for the workstation (SUPER+A)
   ${C_CYAN}theme${C_RESET} <list|apply|pick|validate|current|sddm>
               Generate every component's colours from a theme's parameters
   ${C_CYAN}wall${C_RESET} <list|set|random|pick|current|restore>
               Set the desktop wallpaper (per-theme gradient or your own photos)
-  ${C_CYAN}power${C_RESET}     Themed rofi session menu (lock/logout/suspend/reboot/shutdown)
-  ${C_CYAN}keys${C_RESET}      Keybind cheatsheet overlay (rofi; SUPER+/)
+  ${C_CYAN}shell${C_RESET} <start|restart|stop|status>
+              The desktop shell: band, notifications, levels, launcher, pickers
+  ${C_CYAN}power${C_RESET}     Session menu (lock/logout/suspend/reboot/shutdown)
+  ${C_CYAN}keys${C_RESET}      Keybind cheatsheet (SUPER+/)
   ${C_CYAN}clip${C_RESET} <show|wipe>
-              Clipboard-history picker (cliphist + rofi; SUPER+C)
+              Clipboard-history picker (cliphist; SUPER+C)
   ${C_CYAN}record${C_RESET} <toggle|region|status>
               Toggle screen recording (wf-recorder -> ~/Videos)
   ${C_CYAN}screenshot${C_RESET} <screen|region|file|annotate>
@@ -99,11 +100,6 @@ case "$cmd" in
         source "$HWE_ROOT/lib/update.sh"
         update_main "$@"
         ;;
-    control)
-        # shellcheck source=lib/control.sh
-        source "$HWE_ROOT/lib/control.sh"
-        control_main "$@"
-        ;;
     center)
         # shellcheck source=lib/center.sh
         source "$HWE_ROOT/lib/center.sh"
@@ -118,6 +114,11 @@ case "$cmd" in
         # shellcheck source=lib/wall.sh
         source "$HWE_ROOT/lib/wall.sh"
         wall_main "$@"
+        ;;
+    shell)
+        # shellcheck source=lib/shell.sh
+        source "$HWE_ROOT/lib/shell.sh"
+        shell_main "$@"
         ;;
     power)
         # shellcheck source=lib/power.sh

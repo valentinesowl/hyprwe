@@ -15,7 +15,7 @@ cd ~/hwe
 
 # 2. Switch to a TTY (Ctrl+Alt+F2) and roll hyprwe out onto this machine.
 #    The installer refuses to start from a graphical session: it touches the
-#    compositor, the bar and the login shell — not something to do under a running Hyprland.
+#    compositor, the desktop shell and the login shell — not something to do under a running Hyprland.
 ./bin/hwe install
 ```
 
@@ -44,8 +44,7 @@ Ubuntu it says so and leaves the GPU alone. The setup covers the driver (open mo
 Turing+, proprietary for older cards), DRM modesetting, initramfs modules and a pacman
 rebuild hook. That touches boot, so it asks for confirmation.
 
-**This path has not yet been tried on live NVIDIA hardware** (development happened on Intel).
-`HWE_NO_NVIDIA=1` skips it entirely; `HWE_NVIDIA_DRIVER=<package>` pins the driver if the
+`HWE_NO_NVIDIA=1` skips this path entirely; `HWE_NVIDIA_DRIVER=<package>` pins the driver if the
 generation detection guessed wrong. `hwe uninstall` does **not** roll that layer back
 (initramfs/modules).
 

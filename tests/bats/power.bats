@@ -16,7 +16,7 @@ power_fn() {
         source "$HWE_ROOT/lib/power.sh"
         pgrep() { return 1; }
         need() { :; }
-        rofi() {
+        pick() {
             local input
             input="$(cat)"
             if [[ "$input" == *"Confirm "* ]]; then

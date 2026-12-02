@@ -6,12 +6,19 @@
 #                            you drive real merges/rebases, update never guesses)
 #      — if the pull moved HEAD, re-exec the pulled bin/hwe once, so the steps
 #        below always run the code of the commit they are laying down
-#   2. re-link configs      (_deploy_configs — idempotent, repairs the symlinks)
+#   2. re-link configs      (_deploy_configs — idempotent, repairs the symlinks;
+#                            first, what the shell replaced is retired)
 #   3. re-link the CLI      (_link_cli — so `doctor`'s advertised fix is real)
 #   4. re-apply the theme    (regenerate every component + live-reload)
 #   5. install missing pkgs  (core + dev + your own list, AUR best-effort;
 #                             confirm before it acts)
 #   6. fetch newly-pinned fonts (idempotent: skips what a package already provides)
+#   7. start the desktop shell if the session has none (coming from before the
+#      shell, Quickshell only arrived in step 5)
+#
+# The run is told on the desktop shell's line while it goes: a stretch of light
+# fills step by step ("UPDATE 60%"), and the end is said there too ("updated ·
+# 3 commits"). The terminal stays the full record; the line is for the glance.
 #
 # Your personal layer (~/.config/hwe) is safe here — which is exactly why step 1
 # can afford to be strict about a dirty tree: your settings are not in the tree.
@@ -27,6 +34,8 @@
 # Sourced by bin/hwe. Reuses install primitives from guest-install.sh.
 # shellcheck source=provision/guest-install.sh
 HWE_INSTALL_STANDALONE=1 source "$HWE_ROOT/provision/guest-install.sh"
+# shellcheck source=lib/shell.sh
+source "$HWE_ROOT/lib/shell.sh"
 
 update_main() {
     local check=0
@@ -64,8 +73,22 @@ EOF
 
     local head_before head_after
     head_before="$(git -C "$HWE_ROOT" rev-parse HEAD 2>/dev/null || true)"
+    # Where this run started — kept across the re-exec, for the closing summary.
+    # A CLI too old to pass it on has already pulled: its pull left ORIG_HEAD.
+    if [[ -z "${HWE_UPDATE_FROM:-}" ]]; then
+        HWE_UPDATE_FROM="$head_before"
+        [[ -n "${HWE_UPDATE_REEXECED:-}" ]] \
+            && HWE_UPDATE_FROM="$(git -C "$HWE_ROOT" rev-parse -q --verify ORIG_HEAD 2>/dev/null || echo "$head_before")"
+        export HWE_UPDATE_FROM
+    fi
+    _update_progress 5
+    # Any way this run ends early (a refused pull, a failed step under set -e) is
+    # said on the line too. An exec (the re-exec below) runs no trap: the pulled
+    # CLI sets its own.
+    trap '_update_progress_done "update stopped · see the terminal"' EXIT
     _update_pull || return 1
     head_after="$(git -C "$HWE_ROOT" rev-parse HEAD 2>/dev/null || true)"
+    _update_progress 20
 
     # Everything sourced above — the deploy contract in guest-install.sh,
     # common.sh, this very file — is still the PRE-pull code: bash keeps the
@@ -89,14 +112,48 @@ EOF
 
     log "Reconciling this machine with the repo"
     _deploy_user_layer
+    # Before the deploy: its glob would link a retired dir again while the old
+    # generated files still keep it alive.
+    _retire_replaced_configs
     _deploy_configs
     _link_cli
+    _update_progress 35
     _update_apply_theme
+    _update_progress 60
     _update_packages
+    _update_progress 85
     _install_fetched_fonts
+    # The theme step starts the shell — but on a machine coming from before it,
+    # Quickshell was only installed a step ago, and Waybar and Mako still run.
+    shell_ensure
+    _update_progress 95
+    _warn_no_shell
 
+    trap - EXIT
+    _update_progress_done "$(_update_summary)"
     echo
     ok "hwe update complete."
+}
+
+# The line on the desktop shell. Best-effort and silent: from ssh, a TTY or with
+# the shell down, the terminal alone tells the story.
+_update_progress() {
+    _shell_ipc fog progress update "$1" >/dev/null 2>&1 || true
+}
+_update_progress_done() {
+    _shell_ipc fog progressdone "$1" >/dev/null 2>&1 || true
+}
+
+# What the closing line says: how far the checkout moved in this run.
+_update_summary() {
+    local n=0
+    [[ -n "${HWE_UPDATE_FROM:-}" ]] \
+        && n="$(git -C "$HWE_ROOT" rev-list --count "$HWE_UPDATE_FROM..HEAD" 2>/dev/null || echo 0)"
+    case "$n" in
+        0) echo "hwe is up to date" ;;
+        1) echo "updated · 1 commit" ;;
+        *) echo "updated · $n commits" ;;
+    esac
 }
 
 # Root would own every file the update writes into the user's checkout and

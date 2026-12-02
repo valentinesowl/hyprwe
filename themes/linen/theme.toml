@@ -53,29 +53,16 @@ border_size   = 1
 # A dim light theme wants to stay fairly solid — heavy glass over a warm wall
 # reads as muddy, not frosted.
 opacity       = 0.94
-bar_opacity   = 0.94
 blur_passes   = 3
 blur_size     = 6
-bar_height    = 28
-bar_float     = false
-bar_gap       = 6
-bar_gap_x     = 8
-bar_radius    = 14
-# underline: a calm indigo rule under the active tag — quieter than a filled chip,
-# which suits the restful mood.
-bar_ws_indicator = "underline"
-bar_ws_speed     = 220
 
 # ── Typography (contract) ─────────────────────────────────────────────────
 [font]
 family    = "iMWritingMono Nerd Font"
-icon_family     = "Symbols Nerd Font Mono"   # the bar/launcher glyphs
+icon_family     = "Symbols Nerd Font Mono"   # the shell's and prompt's glyphs
 fallback_family = "JetBrains Mono"           # used where `family` is not installed
 ui_family = "Sans"
 terminal  = 9.5
-bar       = 12
-launcher  = 12
-notify    = 11
 gtk       = 11
 
 # ── Wallpaper (scripts/genwall.py) ───────────────────────────────────────

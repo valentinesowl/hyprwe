@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
 # lib/theme.sh — `hwe theme` list / validate / current.
 #
-# apply and pick are deliberately absent: they symlink into ~/.config, restart
-# waybar and reload the compositor. Those belong in the VM, not in a test run.
+# apply and pick are deliberately absent: they symlink into ~/.config, start the
+# desktop shell and reload the compositor. Those belong in the VM, not in a test run.
 # What is pinned here is everything that reads or reports — including the
 # validate gate, which is the thing standing between a broken theme and a
 # desktop rendered in the loud placeholder colour.
@@ -357,36 +357,38 @@ hwe_theme_pick() {
         set -euo pipefail
         source "$HWE_ROOT/lib/common.sh"
         source "$HWE_ROOT/lib/theme.sh"
-        pgrep() { return 1; }
         need() { :; }
-        rofi() {
-            printf "%s\n" "$*" > "$ROFI_ARGS"
-            cat > "$ROFI_INPUT"
-            printf "%s\n" "$ROFI_CHOICE"
+        pick() {
+            printf "%s\n" "$*" > "$PICK_ARGS"
+            cat > "$PICK_INPUT"
+            [[ -n "$PICK_CHOICE" ]] || return 1
+            printf "%s\n" "$PICK_CHOICE"
         }
         theme_apply() { printf "apply:%s\n" "$1"; }
+        notify() { :; }
         theme_pick
     '
 }
 
-@test "theme picker always marks current and maps its display label back to the directory" {
+@test "theme picker marks the current theme and maps the answered row to its directory" {
     fixture_theme alpha
     fixture_theme beta
     printf png > "$HWE_THEMES/alpha/preview.png"
     mkdir -p "$HWE_USER_CONFIG/themes"
     echo beta > "$HWE_USER_CONFIG/themes/.current"
-    export ROFI_INPUT="$BATS_TEST_TMPDIR/input" ROFI_ARGS="$BATS_TEST_TMPDIR/args"
-    export ROFI_CHOICE="● beta"
+    export PICK_INPUT="$BATS_TEST_TMPDIR/input" PICK_ARGS="$BATS_TEST_TMPDIR/args"
+    export PICK_CHOICE="1"
     run hwe_theme_pick
     assert_success
     assert_output "apply:beta"
-    run grep -a 'theme-previews/beta.png' "$ROFI_INPUT"
+    run grep -a 'theme-previews/beta.png' "$PICK_INPUT"
     assert_success
-    run grep -a 'alpha' "$ROFI_INPUT"
+    run grep -a "^alpha"$'\x1f'".*alpha/preview.png" "$PICK_INPUT"
     assert_success
-    run cat "$ROFI_ARGS"
-    assert_output --partial "-selected-row 1"
-    assert_output --partial "-mesg ● beta · Enter apply · Esc cancel"
+    run cat "$PICK_ARGS"
+    assert_output --partial "--index --look themes"
+    assert_output --partial "--current 1"
+    assert_output --partial "--mesg beta · Enter apply · Esc cancel"
 }
 
 @test "theme picker keeps a custom display name separate from the apply value" {
@@ -394,11 +396,13 @@ hwe_theme_pick() {
     sed -i 's/^name = .*/name = "My Custom Theme"/' "$HWE_THEMES_USER/custom-dir/theme.toml"
     mkdir -p "$HWE_USER_CONFIG/themes"
     echo custom-dir > "$HWE_USER_CONFIG/themes/.current"
-    export ROFI_INPUT="$BATS_TEST_TMPDIR/input" ROFI_ARGS="$BATS_TEST_TMPDIR/args"
-    export ROFI_CHOICE="● My Custom Theme"
+    export PICK_INPUT="$BATS_TEST_TMPDIR/input" PICK_ARGS="$BATS_TEST_TMPDIR/args"
+    export PICK_CHOICE="0"
     run hwe_theme_pick
     assert_success
     assert_output "apply:custom-dir"
+    run grep -a "^My Custom Theme" "$PICK_INPUT"
+    assert_success
 }
 
 @test "theme picker keeps a text fallback when preview generation fails" {
@@ -406,21 +410,28 @@ hwe_theme_pick() {
     printf 'name = "broken"\n[sem]\nbg_dark = "#000000"\n' > "$HWE_THEMES/broken/theme.toml"
     mkdir -p "$HWE_USER_CONFIG/themes"
     echo broken > "$HWE_USER_CONFIG/themes/.current"
-    export ROFI_INPUT="$BATS_TEST_TMPDIR/input" ROFI_ARGS="$BATS_TEST_TMPDIR/args"
-    export ROFI_CHOICE="● broken · no preview"
+    export PICK_INPUT="$BATS_TEST_TMPDIR/input" PICK_ARGS="$BATS_TEST_TMPDIR/args"
+    export PICK_CHOICE="0"
     run hwe_theme_pick
     assert_success
     assert_output "apply:broken"
-    run grep -a '● broken · no preview' "$ROFI_INPUT"
-    assert_success
-    run cat "$ROFI_ARGS"
-    assert_output --partial 'children: [ "element-icon", "element-text" ]'
+    run cat "$PICK_INPUT"
+    assert_output "broken · no preview"
+}
+
+@test "an answer that is not a row applies nothing" {
+    fixture_theme alpha
+    export PICK_INPUT="$BATS_TEST_TMPDIR/input" PICK_ARGS="$BATS_TEST_TMPDIR/args"
+    export PICK_CHOICE="7"
+    run --separate-stderr hwe_theme_pick
+    assert_failure
+    refute_output --partial "apply:"
 }
 
 @test "cancelling the theme picker applies nothing" {
     fixture_theme alpha
-    export ROFI_INPUT="$BATS_TEST_TMPDIR/input" ROFI_ARGS="$BATS_TEST_TMPDIR/args"
-    export ROFI_CHOICE=""
+    export PICK_INPUT="$BATS_TEST_TMPDIR/input" PICK_ARGS="$BATS_TEST_TMPDIR/args"
+    export PICK_CHOICE=""
     run hwe_theme_pick
     assert_success
     assert_output ""
@@ -475,34 +486,6 @@ kvantum_with_scheme() {
     [[ "$stderr" != *"from KvArc "* ]]
 }
 
-
-@test "theme apply passes the personal reduced-motion flag to the renderer" {
-    fixture_theme alpha
-    mkdir -p "$HWE_USER_CONFIG"
-    printf 'local reduced_motion = true\n' > "$HWE_USER_CONFIG/hypr.lua"
-    export ROFI_ARGS="$BATS_TEST_TMPDIR/render-env"
-    run bash -c '
-        set -euo pipefail
-        source "$HWE_ROOT/lib/common.sh"
-        source "$HWE_ROOT/lib/theme.sh"
-        need() { :; }
-        python3() { printf "HWE_REDUCED_MOTION=%s\n" "$HWE_REDUCED_MOTION" > "$ROFI_ARGS"; }
-        _theme_waybar_overrides() { :; }
-        _theme_deploy_links() { :; }
-        _theme_kvantum() { :; }
-        _wall_default() { printf "wall\n"; }
-        _wall_activate() { :; }
-        _sddm_refresh_if_free() { :; }
-        _theme_reload() { :; }
-        notify() { :; }
-        theme_apply alpha
-    '
-    assert_success
-    run cat "$ROFI_ARGS"
-    assert_output "HWE_REDUCED_MOTION=1"
-}
-
-
 @test "expected manual SDDM sync is informational rather than a theme warning" {
     fixture_theme alpha
     run bash -c '
@@ -511,7 +494,6 @@ kvantum_with_scheme() {
         source "$HWE_ROOT/lib/theme.sh"
         need() { :; }
         python3() { :; }
-        _theme_waybar_overrides() { :; }
         _theme_deploy_links() { :; }
         _theme_kvantum() { :; }
         _wall_default() { printf "wall\n"; }

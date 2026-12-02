@@ -17,9 +17,12 @@ THEMES = REPO / "themes"
 TEMPLATES = REPO / "templates"
 
 
-def _load(stem: str):
-    """Import scripts/<stem>.py as a module, whatever its filename looks like."""
-    path = SCRIPTS / f"{stem}.py"
+SHELL = REPO / "config" / "quickshell" / "hwe"
+
+
+def _load(stem: str, where: Path = SCRIPTS):
+    """Import <where>/<stem>.py as a module, whatever its filename looks like."""
+    path = where / f"{stem}.py"
     name = f"hwe_{stem.replace('-', '_')}"
     if name in sys.modules:
         return sys.modules[name]
@@ -48,16 +51,6 @@ def render_theme():
 
 
 @pytest.fixture(scope="session")
-def control_state():
-    return _load("control_state")
-
-
-@pytest.fixture(scope="session")
-def wbstat():
-    return _load("wbstat")
-
-
-@pytest.fixture(scope="session")
 def genwall():
     return _load("genwall")
 
@@ -68,13 +61,14 @@ def genpreview():
 
 
 @pytest.fixture(scope="session")
-def wbmerge():
-    return _load("wbmerge")
+def updates():
+    """The desktop shell's pending-updates probe (config/quickshell/hwe/updates.py)."""
+    return _load("updates", SHELL)
 
 
 @pytest.fixture(scope="session")
-def wbupdates():
-    return _load("wbupdates")
+def pick():
+    return _load("pick")
 
 
 @pytest.fixture(scope="session")

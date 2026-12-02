@@ -6,16 +6,14 @@
 # Background is the active wallpaper, copied in next to Main.qml at sync time.
 Background="background.png"
 FontFamily="{{ font.family | default('sans-serif') }}"
-Radius="{{ params.rounding | default(12) }}"
 
 BgColor="{{ sem.bg_dark }}"
-FieldBg="{{ sem.bg_light }}"
 FgColor="{{ sem.fg_bright }}"
-FgDim="{{ sem.fg_dim }}"
+FgWhite="{{ sem.fg_white }}"
 Accent="{{ sem.accent }}"
-OnAccent="{{ sem.on_accent }}"
 Error="{{ sem.urgent }}"
 
-# A scheme-aware backing layer keeps text legible on arbitrary user wallpapers.
+# The even fog over the picture — the same density as the lock screen: the least that
+# keeps every word (fg_bright / fg_white) at 4.5:1 over any picture (render-theme.py).
 ScrimColor="{{ sem.bg_dark }}"
-ScrimOpacity="0.94"
+ScrimOpacity="{{ lock_fog_opacity }}"

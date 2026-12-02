@@ -9,6 +9,72 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+### Added
+
+- **hyprwe draws its own desktop: one shell, in the fog language.** A Quickshell config
+  (`config/quickshell/hwe`, started by `hwe shell start`) replaces Waybar, Mako, SwayOSD and
+  Rofi. A thin line of fog runs along the top of each screen with the workspaces, the tray,
+  network, sound, brightness, the night light, pending updates, the battery, the keyboard
+  layout and the time; the fog thickens under each word exactly as much as the wallpaper
+  needs for 4.5:1. Notifications are told on that line — `SUPER+Return` answers one, a right
+  click puts it away, and unanswered ones gather as beads at its end, every one of them, with
+  their gist on pointing and a list behind `+N`. The volume, microphone and brightness keys
+  surface the levels at the right edge. The launcher (`SUPER+R`, most-used first) and every
+  hwe picker write their query on the line; themes and wallpapers are pictures, and the key
+  that opened a picker closes it. While `SUPER+S` holds the number keys they are spelled out
+  there, and `hwe update` fills a stretch of the line as it goes.
+- `hwe shell <start|restart|stop|status>` runs the desktop shell; `hwe doctor` checks that
+  it is installed, themed, running and the one holding notifications.
+
+### Changed
+
+- **Windows speak the same language.** A neutral border of `fg_dim` that dissolves downward
+  replaces the per-theme rotating gradient, the windows you are not in sink into the fog
+  (on `linen` and `paper` they turn translucent rather than darker), and a workspace switch
+  dissolves sideways in step with the shell.
+- **hwe's pickers talk to the shell directly** through `scripts/pick.py`, not through Rofi's
+  command line. `hwe theme pick` and `hwe wall pick` answer with the chosen row's number, so a
+  label never has to round-trip.
+- `hwe update` moves a machine onto the shell in one run: it removes the `~/.config/waybar`,
+  `mako` and `rofi` links and the files hwe generated behind them, installs Quickshell and
+  starts the shell, which stops the programs it replaced — no new login needed. The
+  packages stay installed — removing software is yours to decide.
+
+- **The lock screen and the login greeter are one calm screen.** The 94% slab and the
+  framed fields are gone: the picture is softened and evenly fogged, the time and date sit
+  above, the password is typed on a hairline that dissolves at both ends, and acts
+  (log in, session, reboot, shutdown) are words. The fog's density is computed per theme —
+  the least that keeps every word at 4.5:1 over a black, a white and a grey picture — so
+  the wallpaper still shows through. Failures and Caps Lock are marked by a dot of the
+  theme's urgent colour; text stays in the text colour.
+- The greeter's session label now shows the session's name instead of "default".
+
+### Removed
+
+- **Waybar, Mako, SwayOSD and Rofi**, with their configs, templates, `scripts/wbstat.py`,
+  `wbupdates.py`, `wbmerge.py` and the personal `waybar.jsonc` layer: the shell has no widget
+  composition to merge. The CPU, memory and temperature glyphs are not carried over.
+- **Theme keys for the replaced surfaces** — `bar_*`, `border_gradient`, `border_angle`,
+  `border_animate`, `border_inactive`, `[font]` `bar`/`launcher`/`notify` and the `[ui]`
+  table. Older themes still load; these keys are ignored without a warning.
+- **The bottom Control Shelf is gone.** `hwe control`, its `SUPER+SHIFT+Up` binding and the
+  packages only it needed (`python-gobject`, `gtk4`, `gtk4-layer-shell`, `pkgconf`) are
+  removed. Its controls live on in `hwe center` (`SUPER+A`) and the `hwe` commands.
+
+### Fixed
+
+- Installing a second time dropped the end marker of hwe's block in `~/.zshenv` (since
+  2.0.0): a third install then refused the file, and `hwe uninstall` would have removed
+  every line after the block. The block is written whole again, and a damaged one heals
+  on the next install.
+
+### Known limits
+
+- Ubuntu's archive does not package Quickshell, so hyprwe on Ubuntu comes up without the
+  desktop shell until it does; the installer and `hwe doctor` say so.
+- Reduced motion (`local reduced_motion = true`) calms Hyprland's animations but not yet the
+  shell's own motion.
+
 ## [2.2.0] — 2026-11-16
 
 ### Added

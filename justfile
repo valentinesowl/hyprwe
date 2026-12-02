@@ -76,7 +76,7 @@ lint-ci:
 # Everything: Python tools + shell CLI
 test: test-py test-sh
 
-# Python: the theme renderer, wallpaper/preview generators, waybar module, repo hygiene
+# Python: the theme renderer, wallpaper/preview generators, the shell's helpers, repo hygiene
 test-py:
     python3 -m pytest
 
@@ -127,7 +127,7 @@ walls:
         fi; \
     done
 
-# Regenerate every theme's preview thumbnail (rofi picker / gallery)
+# Regenerate every theme's preview thumbnail (theme picker / gallery)
 previews:
     for t in themes/*/theme.toml; do python3 scripts/genpreview.py "$t" "$(dirname "$t")/preview.png"; done
 

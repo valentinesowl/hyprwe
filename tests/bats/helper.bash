@@ -6,6 +6,16 @@ hwe_setup() {
     HWE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
     export HWE_ROOT
     PATH="$HWE_ROOT/bin:$PATH"
+    # The suite runs on a live desktop too: a real `hwe` that fails on purpose
+    # would tell it on screen — and the shell keeps an error until it is answered.
+    # notify-send and the shell's IPC are stood in for, silently; a test that wants
+    # either one puts its own fake earlier on PATH or overrides the function.
+    local guard="$BATS_TEST_TMPDIR/hwe-guard-bin"
+    mkdir -p "$guard"
+    printf '#!/bin/sh\nexit 0\n' > "$guard/notify-send"
+    printf '#!/bin/sh\nexit 1\n' > "$guard/quickshell"
+    chmod +x "$guard/notify-send" "$guard/quickshell"
+    PATH="$guard:$PATH"
     export PATH
 
     # bats-assert/bats-support ship as pacman packages (pkg/dev.lst) and land in

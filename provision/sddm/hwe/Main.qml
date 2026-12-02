@@ -1,4 +1,10 @@
-// Main.qml — HWE SDDM greeter. Bare QtQuick; no optional Controls style.
+// Main.qml — HWE SDDM greeter in the fog language (docs/fog-prototype/LANGUAGE.md), the
+// same screen as the lock: no slab, no boxes, no buttons. The picture is softened and
+// evenly fogged (ScrimOpacity = the theme's lock_fog: as dense as the words need for
+// 4.5:1 over any picture); the password is typed ON a line that dissolves at both ends
+// and opens around it; acts are words; focus is a dot of accent light; an error is a dot
+// of urgent light, never red ink. Bare QtQuick only — no optional modules (a missing
+// module would fail the greeter at the login screen).
 import QtQuick 2.15
 
 Rectangle {
@@ -8,15 +14,12 @@ Rectangle {
     color: config.BgColor || "#11111b"
 
     readonly property color cBg: config.BgColor || "#11111b"
-    readonly property color cField: config.FieldBg || "#1e1e2e"
     readonly property color cFg: config.FgColor || "#cdd6f4"
-    readonly property color cFgDim: config.FgDim || "#9399b2"
+    readonly property color cFgWhite: config.FgWhite || cFg
     readonly property color cAccent: config.Accent || "#cba6f7"
-    readonly property color cOnAccent: config.OnAccent || cBg
     readonly property color cErr: config.Error || "#f38ba8"
     readonly property color cScrim: config.ScrimColor || cBg
     readonly property string uiFont: config.FontFamily || "sans-serif"
-    readonly property int radius: config.Radius ? Number(config.Radius) : 12
     readonly property string currentLayout: {
         if (!keyboard.enabled || keyboard.layouts.length === 0)
             return "—";
@@ -27,6 +30,8 @@ Rectangle {
     property int sessionIndex: sessionModel.lastIndex
     property var sessionNames: []
     property bool showPassword: false
+
+    function rgba(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
 
     function doLogin() {
         message.text = "";
@@ -43,14 +48,19 @@ Rectangle {
             root.sessionIndex = (root.sessionIndex + 1) % root.sessionNames.length;
     }
 
+    // The picture, softened: loaded tiny and scaled up smoothly — a blur with no module.
     Image {
         anchors.fill: parent
         source: config.Background || ""
         fillMode: Image.PreserveAspectCrop
+        sourceSize.width: 192
+        smooth: true
+        mipmap: true
         asynchronous: true
         cache: true
         visible: source != ""
     }
+    // Fog over everything, even: no edge anywhere.
     Rectangle {
         anchors.fill: parent
         color: cScrim
@@ -65,289 +75,260 @@ Rectangle {
         repeat: true
         onTriggered: now = new Date()
     }
+
+    // ── a word that can be acted on: dim → white, a dot of accent light when focused
+    component Act: Item {
+        id: act
+        property alias text: label.text
+        property bool lit: activeFocus || mouse.containsMouse
+        signal activated()
+        implicitWidth: label.implicitWidth + 16
+        implicitHeight: 28
+        activeFocusOnTab: true
+        Keys.onReturnPressed: act.activated()
+        Keys.onEnterPressed: act.activated()
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            x: 0; width: 4; height: 4; radius: 2
+            color: cAccent
+            visible: act.activeFocus
+        }
+        Text {
+            id: label
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right
+            color: act.lit ? cFgWhite : cFg
+            font.family: uiFont
+            font.pixelSize: 11
+            font.letterSpacing: 2.5
+        }
+        MouseArea {
+            id: mouse
+            anchors.fill: parent
+            anchors.margins: -6
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: { act.forceActiveFocus(); act.activated() }
+        }
+    }
+
+    // ── time and date
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.top
-        anchors.topMargin: parent.height * 0.13
-        spacing: 6
+        y: parent.height / 2 - 240
+        spacing: 10
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatTime(ticker.now, "HH:mm")
-            color: cFg
+            color: cFgWhite
             font.family: uiFont
-            font.pixelSize: 104
-            font.bold: true
+            font.pixelSize: 80
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDate(ticker.now, "dddd, d MMMM")
-            color: cFgDim
+            text: Qt.formatDate(ticker.now, "dddd · d MMMM")
+            color: cFg
             font.family: uiFont
-            font.pixelSize: 22
+            font.pixelSize: 16
+            font.letterSpacing: 2
         }
     }
 
-    Column {
-        anchors.centerIn: parent
+    // ── who: the user, a word above the line (editable)
+    Item {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height / 2 - 56
         width: 360
-        spacing: 14
-
-        Rectangle {
-            width: parent.width
-            height: 50
-            radius: root.radius
-            color: cField
-            border.width: 2
-            border.color: userField.activeFocus ? cAccent : "transparent"
-            TextInput {
-                id: userField
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                verticalAlignment: TextInput.AlignVCenter
-                color: cFg
-                font.family: uiFont
-                font.pixelSize: 18
-                clip: true
-                text: userModel.lastUser || ""
-                activeFocusOnTab: true
-                KeyNavigation.down: passField
-                onAccepted: passField.forceActiveFocus()
-            }
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 16
-                anchors.verticalCenter: parent.verticalCenter
-                text: "username"
-                color: cFgDim
-                font.family: uiFont
-                font.pixelSize: 18
-                visible: userField.text.length === 0 && !userField.activeFocus
-            }
+        height: 28
+        Rectangle {                         // focused: a dot of accent light
+            anchors.verticalCenter: parent.verticalCenter
+            x: parent.width / 2 - Math.max(userField.contentWidth, userHint.implicitWidth) / 2 - 16
+            width: 4; height: 4; radius: 2
+            color: cAccent
+            visible: userField.activeFocus
         }
-
-        Rectangle {
-            width: parent.width
-            height: 50
-            radius: root.radius
-            color: cField
-            border.width: 2
-            border.color: passField.activeFocus ? cAccent : "transparent"
-            TextInput {
-                id: passField
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 108
-                verticalAlignment: TextInput.AlignVCenter
-                color: cFg
-                font.family: uiFont
-                font.pixelSize: 18
-                clip: true
-                echoMode: root.showPassword ? TextInput.Normal : TextInput.Password
-                passwordCharacter: "•"
-                activeFocusOnTab: true
-                KeyNavigation.down: loginButton
-                onAccepted: root.doLogin()
-            }
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 16
-                anchors.verticalCenter: parent.verticalCenter
-                text: "password"
-                color: cFgDim
-                font.family: uiFont
-                font.pixelSize: 18
-                visible: passField.text.length === 0 && !passField.activeFocus
-            }
-            Text {
-                anchors.right: parent.right
-                anchors.rightMargin: 14
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.showPassword ? "Hide" : "Show"
-                color: cFgDim
-                font.family: uiFont
-                font.pixelSize: 14
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -8
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.showPassword = !root.showPassword
-                }
-            }
-        }
-
-        Item {
-            width: parent.width
-            height: 22
-            Text {
-                text: "Layout: " + root.currentLayout
-                color: cFgDim
-                font.family: uiFont
-                font.pixelSize: 14
-                MouseArea {
-                    anchors.fill: parent
-                    anchors.margins: -6
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.nextLayout()
-                }
-            }
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 120
-                text: "CAPS LOCK"
-                visible: keyboard.capsLock
-                color: cErr
-                font.family: uiFont
-                font.pixelSize: 14
-                font.bold: true
-            }
-            Text {
-                anchors.right: parent.right
-                text: "Ctrl+H: show password"
-                color: cFgDim
-                font.family: uiFont
-                font.pixelSize: 12
-            }
-        }
-
-        Rectangle {
-            id: loginButton
-            width: parent.width
-            height: 50
-            radius: root.radius
-            color: loginMouse.containsMouse || activeFocus ? cAccent : Qt.darker(cAccent, 1.15)
-            border.width: activeFocus ? 3 : 0
-            border.color: cFg
+        TextInput {
+            id: userField
+            anchors.fill: parent
+            horizontalAlignment: TextInput.AlignHCenter
+            verticalAlignment: TextInput.AlignVCenter
+            color: cFgWhite
+            selectionColor: rgba(cAccent, 0.35)
+            font.family: uiFont
+            font.pixelSize: 14
+            font.letterSpacing: 2.5
+            clip: true
+            text: userModel.lastUser || ""
             activeFocusOnTab: true
-            KeyNavigation.down: sessionButton
-            Keys.onReturnPressed: root.doLogin()
-            Keys.onEnterPressed: root.doLogin()
-            Text {
-                anchors.centerIn: parent
-                text: "Log In"
-                color: cOnAccent
-                font.family: uiFont
-                font.pixelSize: 18
-                font.bold: true
-            }
-            MouseArea {
-                id: loginMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    loginButton.forceActiveFocus();
-                    root.doLogin();
-                }
-            }
+            KeyNavigation.down: passField
+            onAccepted: passField.forceActiveFocus()
         }
-
         Text {
-            id: message
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            color: cErr
+            id: userHint
+            anchors.centerIn: parent
+            text: "USERNAME"
+            color: cFg
+            font.family: uiFont
+            font.pixelSize: 11
+            font.letterSpacing: 2.5
+            visible: userField.text.length === 0
+        }
+    }
+
+    // ── the line: two halves dissolving at their outer ends and toward the password
+    Repeater {
+        model: [-1, 1]
+        Rectangle {
+            required property int modelData
+            readonly property real gap: Math.max(110, passField.contentWidth / 2 + 40)
+            width: 460
+            height: 1
+            x: modelData < 0 ? root.width / 2 - gap - width : root.width / 2 + gap
+            y: Math.round(root.height / 2)
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: rgba(cFg, 0) }
+                GradientStop { position: 0.5; color: rgba(cFg, 0.55) }
+                GradientStop { position: 0.85; color: rgba(cFg, 0.55) }
+                GradientStop { position: 1.0; color: rgba(cFg, 0) }
+            }
+            // stops run outer → inner: mirror the right half
+            transform: Scale { origin.x: width / 2; xScale: modelData < 0 ? 1 : -1 }
+        }
+    }
+
+    // ── the password, on the line
+    Item {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(parent.height / 2) - 16
+        width: 200
+        height: 32
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            x: parent.width / 2 - Math.max(passField.contentWidth, passHint.implicitWidth) / 2 - 16
+            width: 4; height: 4; radius: 2
+            color: cAccent
+            visible: passField.activeFocus
+        }
+        TextInput {
+            id: passField
+            anchors.fill: parent
+            horizontalAlignment: TextInput.AlignHCenter
+            verticalAlignment: TextInput.AlignVCenter
+            color: cFgWhite
+            selectionColor: rgba(cAccent, 0.35)
             font.family: uiFont
             font.pixelSize: 15
-            wrapMode: Text.WordWrap
-            text: ""
+            font.letterSpacing: 4
+            clip: true
+            echoMode: root.showPassword ? TextInput.Normal : TextInput.Password
+            passwordCharacter: "•"
+            activeFocusOnTab: true
+            KeyNavigation.down: loginButton
+            onAccepted: root.doLogin()
+        }
+        Text {
+            id: passHint
+            anchors.centerIn: parent
+            text: "PASSWORD"
+            color: cFg
+            font.family: uiFont
+            font.pixelSize: 11
+            font.letterSpacing: 2.5
+            visible: passField.text.length === 0
         }
     }
 
+    // ── under the line: layout, Caps Lock, the message, log in
+    Column {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(parent.height / 2) + 22
+        spacing: 10
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 18
+            Act {
+                id: layoutWord
+                text: root.currentLayout
+                onActivated: root.nextLayout()
+            }
+            Row {                               // Caps Lock: a dot of urgent light + words
+                anchors.verticalCenter: parent.verticalCenter
+                visible: keyboard.capsLock
+                spacing: 8
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 5; height: 5; radius: 2.5; color: cErr }
+                Text {
+                    text: "CAPS LOCK"
+                    color: cFgWhite
+                    font.family: uiFont
+                    font.pixelSize: 11
+                    font.letterSpacing: 2.5
+                }
+            }
+        }
+
+        Row {                                   // a failure: urgent light, the words in text colour
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: message.text !== ""
+            spacing: 10
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 5; height: 5; radius: 2.5; color: cErr }
+            Text {
+                id: message
+                width: Math.min(implicitWidth, 680)
+                horizontalAlignment: Text.AlignHCenter
+                color: cFgWhite
+                font.family: uiFont
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+                text: ""
+            }
+        }
+
+        Act {
+            id: loginButton
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "LOG IN"
+            KeyNavigation.down: sessionButton
+            onActivated: root.doLogin()             // Enter, Return or a click (Act)
+        }
+    }
+
+    // ── the corners: session (left), reboot and shutdown (right) — words, not buttons
     Repeater {
         model: sessionModel
-        Item { Component.onCompleted: root.sessionNames.push(model.name) }
+        // a new array, not push(): a mutated array never notified the session word
+        Item { Component.onCompleted: root.sessionNames = root.sessionNames.concat([model.name]) }
     }
-    Rectangle {
+    Act {
         id: sessionButton
         anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.margins: 24
-        width: 210
-        height: 44
-        radius: root.radius
-        color: cField
-        border.width: 2
-        border.color: activeFocus ? cAccent : "transparent"
-        activeFocusOnTab: true
+        anchors.margins: 28
+        text: "SESSION  " + (root.sessionNames[root.sessionIndex] || "default").toUpperCase()
         KeyNavigation.right: shutdownButton
         KeyNavigation.down: shutdownButton
-        Keys.onReturnPressed: root.nextSession()
-        Keys.onEnterPressed: root.nextSession()
-        Text {
-            anchors.centerIn: parent
-            color: cFgDim
-            font.family: uiFont
-            font.pixelSize: 14
-            text: "Session: " + (root.sessionNames[root.sessionIndex] || "default")
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                sessionButton.forceActiveFocus();
-                root.nextSession();
-            }
-        }
+        onActivated: root.nextSession()
     }
-
     Row {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 24
-        spacing: 12
-        Rectangle {
+        anchors.margins: 28
+        spacing: 22
+        Act {
             id: shutdownButton
-            width: 126
-            height: 44
-            radius: root.radius
-            color: cField
-            border.width: 2
-            border.color: activeFocus ? cAccent : "transparent"
+            text: "SHUTDOWN"
             visible: sddm.canPowerOff
-            activeFocusOnTab: true
             KeyNavigation.right: rebootButton
-            Keys.onReturnPressed: sddm.powerOff()
-            Keys.onEnterPressed: sddm.powerOff()
-            Text {
-                anchors.centerIn: parent
-                text: "⏻ Shutdown"
-                color: cFgDim
-                font.family: uiFont
-                font.pixelSize: 14
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: sddm.powerOff()
-            }
+            onActivated: sddm.powerOff()
         }
-        Rectangle {
+        Act {
             id: rebootButton
-            width: 112
-            height: 44
-            radius: root.radius
-            color: cField
-            border.width: 2
-            border.color: activeFocus ? cAccent : "transparent"
+            text: "REBOOT"
             visible: sddm.canReboot
-            activeFocusOnTab: true
             KeyNavigation.left: shutdownButton
             KeyNavigation.up: loginButton
-            Keys.onReturnPressed: sddm.reboot()
-            Keys.onEnterPressed: sddm.reboot()
-            Text {
-                anchors.centerIn: parent
-                text: "↻ Reboot"
-                color: cFgDim
-                font.family: uiFont
-                font.pixelSize: 14
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: sddm.reboot()
-            }
+            onActivated: sddm.reboot()
         }
     }
 
@@ -359,7 +340,7 @@ Rectangle {
     Connections {
         target: sddm
         function onLoginFailed() {
-            message.text = "Login failed — check username, password, layout and Caps Lock";
+            message.text = "Login failed — check the username, the password, the layout and Caps Lock";
             passField.text = "";
             passField.forceActiveFocus();
         }

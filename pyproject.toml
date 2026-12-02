@@ -1,9 +1,10 @@
 # pyproject.toml — tool configuration only.
 #
 # HWE is not a Python package: `scripts/*.py` are standalone tools invoked by the
-# bash CLI (and one of them, wbstat.py, by waybar). Nothing here is installable or
-# published to PyPI. This file exists so ruff and pytest read the same settings
-# locally (`just lint-py` / `just test-py`) and in CI, instead of a pile of flags.
+# bash CLI (and config/quickshell/hwe/*.py by the desktop shell). Nothing here is
+# installable or published to PyPI. This file exists so ruff and pytest read the
+# same settings locally (`just lint-py` / `just test-py`) and in CI, instead of a
+# pile of flags.
 
 [tool.ruff]
 line-length = 100

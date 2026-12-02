@@ -3,7 +3,7 @@
 **English** · [Русский](README.ru.md)
 
 A theme is **one** file: `themes/<name>/theme.toml`. From it, `hwe theme apply <name>`
-renders the colors and geometry of **every** component (hyprland, waybar, kitty, rofi, mako,
+renders the colors and geometry of **every** component (hyprland, the desktop shell, kitty,
 GTK 3/4, Kvantum, starship, kdeglobals, hyprlock, SDDM) through the `templates/**/*.j2` templates.
 No hand-duplicated palettes: you edit values in one place and everything is redrawn.
 
@@ -28,10 +28,10 @@ for yourself without touching the repo. The path to your own root is overridden 
 
 ```
 <root>/<name>/
-├── theme.toml            # ONE source: [palette] + [sem] + [params] + [font] + [ui]
+├── theme.toml            # ONE source: [palette] + [sem] + [params] + [font]
 ├── wallpaper.png         # generated wallpaper (genwall.py) — tracked in git for shipped themes
-├── wallpaper.gif         # (opt.) animated mesh wallpaper for awww
-├── preview.png           # preview card for the rofi gallery (genpreview.py)
+├── wallpaper.gif         # (opt.) animated mesh wallpaper — the shell plays it
+├── preview.png           # preview card for the theme picker (genpreview.py)
 └── wallpapers/           # (opt.) your own photos/GIFs — in .gitignore, not shipped
 ```
 
@@ -83,22 +83,24 @@ and `theme.lua` is replaced atomically. A theme is data, not code.
 
 | What | Rule |
 |---|---|
-| `[sem]` roles, `border_inactive` | exactly `#rrggbb` |
-| `border_gradient` | non-empty list of `#rrggbb` |
+| `[sem]` roles | exactly `#rrggbb` |
 | `opacity`, `active_opacity`, `inactive_opacity` | number 0…1 |
-| `border_angle` | number 0…360 |
 | other numeric `[params]` | number ≥ 0 (`true` won't pass for 1) |
-| `bar_height` | number ≥ 1 |
-| `bar_float` | `true`/`false` |
-| `bar_ws_indicator` | one of `glow` `underline` `pill` `dot` |
+| `scheme` | `dark` or `light` |
 | `name`, `font.family` | non-empty string, no control characters and no `" ; { } \ */ /*` |
 | `[font]` sizes | positive number |
 | `[palette]` | free form (templates don't read it) — but no control characters |
 | theme folder name | letters/digits and `. _ -`, not starting with a dot or a hyphen |
 
 An unknown key in `[params]` is **not** an error: a theme written for a future HWE should
-degrade, not crash (the templates simply don't read it). A typo in `[font]` or `[ui]`, on the
-other hand, gives a warning — there the full set of keys is known.
+degrade, not crash (the templates simply don't read it). A typo in `[font]`, on the other
+hand, gives a warning — there the full set of keys is known.
+
+Themes written for hyprwe before the desktop shell still load as they are. Their Waybar and
+Rofi keys (`bar_*`, `[font]` `bar`/`launcher`/`notify`, the `[ui]` table) and the rotating
+border (`border_gradient`, `border_angle`, `border_animate`, `border_inactive`) are accepted
+and ignored, without a warning: the band, the pickers and the border now belong to the fog
+language, not to a theme.
 
 A shape violation is **not** forgiven by `--lenient`: it fills in what a theme *forgot*, not
 what it stated incorrectly.
@@ -108,7 +110,7 @@ what it stated incorrectly.
 is injected.
 
 **Derived roles `on_accent` and `on_urgent`** — readable "ink" for text or a glyph drawn
-**on top of** the corresponding fill (selected rows, the active workspace pill, accent buttons).
+**on top of** the corresponding fill (accent buttons, selected rows in Qt/GTK apps).
 The renderer compares the theme's `bg_dark` and `fg_white`, with pure black/white as fallbacks
 for mid-luminance fills where neither theme extreme reaches 4.5:1. You can pin either role in
 `[sem]`; neither is part of the 19-role contract.
@@ -124,92 +126,48 @@ Every parameter has a default — you can omit all of `[params]`, and the theme 
 | `gaps_in` / `gaps_out` | `5` / `12` | inner / outer gaps |
 | `opacity` | `0.94` | base opacity (terminal; focus) |
 | `blur_size` / `blur_passes` | `6` / `3` | blur radius and number of passes |
-| `border_gradient` | `[accent_soft, accent]` | colors of the animated border (list of hex) |
-| `border_angle` | `270` | starting angle of the border gradient |
-| `border_animate` | `100` | ds per revolution; higher = quieter, `0` = static |
-| `border_inactive` | `bg_lighter` | border of an inactive window |
-| `active_opacity` / `inactive_opacity` | `opacity` / `opacity-0.04` | alpha of whole windows |
-| `bar_height` | `28` | quiet waybar height; shipped themes keep at least 28px |
-| `bar_float` | `false` | a "floating" island instead of a glued-on bar |
-| `bar_gap` / `bar_gap_x` / `bar_radius` | `6` / `8` / `14` | gaps and rounding of the floating bar |
-| `bar_opacity` | `0.94` | backing opacity that preserves text contrast on arbitrary wallpapers |
-| `bar_ws_indicator` | `underline` | active-tag marker: `glow` `underline` `pill` `dot` |
-| `bar_ws_speed` | `220` | calm transition duration; personal reduced motion forces `0` |
+| `active_opacity` / `inactive_opacity` | `opacity` / `opacity-0.04` | alpha of whole windows (a light fog: see below) |
 | `scheme` | `dark` | `dark`/`light` — lightness scheme (GTK, Kvantum, kitty ANSI swaps, SDDM/hyprlock scrim) |
-| `anim_speed` | `1.0` | speed multiplier for window animations: higher = snappier, `0` = turn everything off |
+| `anim_speed` | `1.0` | speed multiplier for window animations: higher = snappier, `0` = turn everything off (workspaces keep the shell's 800ms) |
 | `icon_theme` | `Adwaita` | GTK icon theme |
 | `cursor_theme` | `` (empty) | cursor theme; empty = don't touch the system/Hyprland cursor |
 | `gtk_theme` | `Adwaita` | GTK theme name (e.g. `adw-gtk3-dark`) |
 
 > `opacity_unfocused` is derived from `opacity` automatically — no need to set it.
-> Existing Rofi pickers derive their window rounding from `rounding` (`rounding + 6`).
-> The command center instead uses the `[ui]` radii documented below.
 
-**Every theme's signature is its animated border:** the gradient rotates forever, and the colors
-"flow" around the active window. `neon` and `amethyst` use a slower rainbow (`border_animate = 60`),
-the rest are a quiet single-color shimmer. To turn it off: `border_animate = 0`, or use the
-persistent reduced-motion block in `~/.config/hwe/hypr.lua`.
+**The border and the veil come from the fog, not from a list of colours.** Every window gets a
+neutral border of `fg_dim` that dissolves downward (no frame), and the windows you are not in
+sink into the fog. Where the fog is dark — `bg_dark` nearer black than white, ten of the twelve
+shipped themes — that is Hyprland's dim. A light fog cannot be dimmed into, so there an inactive
+window turns translucent instead: `inactive_opacity` becomes `active_opacity − 0.24` (never
+below 0.5, overriding the theme's own value) and the window sinks into the light fog the shell
+lays over the wallpaper.
 
 ## Typography `[font]`
 
 A separate **contract** table: the font family plus a size for each surface. Templates read
 **only** these values (nothing hardcodes a font anywhere). Any line may be omitted — the
-renderer's default (fallback) is substituted. Sizes are in pt (px for the bar); `terminal` may
-be fractional.
+renderer's default (fallback) is substituted. Sizes are in pt; `terminal` may be fractional.
+The desktop shell's type scale is part of its language and is not set by a theme.
 
 | Key | Default | Surface |
 |---|---|---|
-| `family` | `JetBrains Mono` | mono font: kitty, waybar, rofi, mako, hyprlock |
+| `family` | `JetBrains Mono` | mono font: kitty, the desktop shell, hyprlock |
 | `icon_family` | `Symbols Nerd Font Mono` | standalone icon glyphs, used as a fallback after the text font |
 | `fallback_family` | `JetBrains Mono` | packaged mono fallback when the theme's `family` is unavailable |
 | `ui_family` | `Sans` | proportional UI font for GTK applications (size comes from `gtk`) |
 | `terminal` | `9.5` | kitty (starship inherits it — it has no size of its own) |
-| `bar` | `12` | waybar |
-| `launcher` | `12` | rofi menus — the **base**; derived surfaces adjust it where appropriate |
-| `notify` | `11` | mako |
 | `gtk` | `11` | font size of GTK applications (family comes from `ui_family`) |
 
 ```toml
 [font]
 family   = "JetBrains Mono"
 terminal = 11        # larger in the terminal
-launcher = 12        # and in the launcher
 ```
 
-> Change `family` and it changes across all mono surfaces at once (kitty/waybar/rofi/mako/
+> Change `family` and it changes across all mono surfaces at once (kitty, the shell,
 > hyprlock). GTK has a separate `ui_family` (`Sans` by default, a UI font) so the mono font
 > doesn't creep into applications; the GTK size is the `gtk` key.
-
-## Interaction geometry `[ui]`
-
-The optional `[ui]` table is the shared design-token contract for hyprwe's own interaction
-surfaces, currently the command center (`hwe center`). It controls layout rather than colour:
-colours remain in `[sem]`, and the type scale derives from `[font].launcher` unless pinned.
-
-| Key | Default | Purpose |
-|---|---|---|
-| `width` | `780` | command-center window width |
-| `padding` | `24` | outer content padding |
-| `gap` | `14` | gap between the header, input and list |
-| `row_padding` | `13` | vertical padding of each action row |
-| `row_gap` | `6` | gap between action rows |
-| `border` | `1` | window, input and row border thickness |
-| `radius` | `rounding + 8` | outer window radius |
-| `inner_radius` | `rounding` | input and action-row radius |
-| `title` | `launcher + 8` | section-title size |
-| `meta` | `max(10, launcher - 2)` | secondary status text size |
-
-```toml
-[ui]
-width = 900
-padding = 30
-row_padding = 16
-radius = 20
-```
-
-Every key is optional. Numeric geometry must be zero or greater; `title` and `meta` must be
-positive. Unknown keys produce a warning and are ignored, like unknown `[font]` keys. Omitting
-`[ui]` gives every theme the same restrained, numbered-index interaction grammar.
 
 ## Light themes (`scheme = "light"`)
 
@@ -223,43 +181,23 @@ the **most contrasting** text (nearly black in a light theme).
 - GTK/libadwaita `prefer-dark` → off, and `gsettings color-scheme` → `prefer-light`;
 - in kitty the ANSI "black"/"white" (0/7/8/15) swap ends, so that "black" text stays dark on
   light paper instead of being painted the color of the surface;
-- Waybar's StatusNotifier tray gets an accent chip behind applications' icons, which CSS
-  cannot reliably recolour like text; symbolic tray icons use the matching `on_accent` ink.
 
 There are two shipped examples: the sharp reference **`paper`** (full brightness — it proves
 the neutrality) and the soft, warm **`linen`** (low peak brightness, for a light theme in a
 dark room). Kvantum selects `KvArc` for light schemes and `KvArcDark` for dark ones, with the
-other installed Arc base as fallback. An explicit `HWE_KVANTUM_BASE` always wins. SDDM and
-hyprlock use a scheme-coloured 94% scrim so text does not depend on wallpaper brightness.
+other installed Arc base as fallback. An explicit `HWE_KVANTUM_BASE` always wins.
+
+Separately from `scheme`, the fog follows `bg_dark`: on `linen` and `paper` it is light, so
+inactive windows turn translucent instead of being dimmed (see `[params]`). SDDM and hyprlock
+lay an even fog of `bg_dark` over the picture, as dense as each theme needs for every word to
+keep 4.5:1 over black, white and grey pictures.
 
 All shipped themes clear **4.5:1 for meaningful small text**, including `fg_dim`, accent and
 urgent roles, and **3:1 for meaningful non-text UI**. Tests cover `on_accent`/`on_urgent`,
-selected states and actual alpha-composited bar/access-screen backgrounds over white, black
+selected states and actual alpha-composited access-screen backgrounds over white, black
 and grey wallpapers. `fg_bright` retains a stricter 6:1 design target. The 3:1 large-text
 threshold is never used to excuse 12px labels. Custom themes receive non-fatal accessibility
 warnings instead of losing backward compatibility.
-
-## Bar layout — outside the theme (`~/.config/hwe/waybar.jsonc`)
-
-**Which** widgets are on the bar, in what order, and what a click does is the user's choice,
-not the theme's. That's why it isn't in `theme.toml`. Drop in an optional
-`~/.config/hwe/waybar.jsonc` and `hwe theme apply` will **deep-merge** it over the generated
-`config.jsonc` on every apply (`scripts/wbmerge.py`):
-
-```jsonc
-{
-    // reorder/remove widgets: the array is replaced wholesale
-    "modules-right": ["battery", "pulseaudio", "tray", "custom/cpu"],
-    // but an object is merged by key — we only fix the clock format
-    "clock": { "format": "{:%H:%M}" },
-    // null deletes a generated key
-    "custom/temp": null
-}
-```
-
-Merge rules: objects merge recursively by key; arrays/strings/numbers are replaced wholesale;
-`null` deletes a key. One small untracked file survives both theme switching and `git pull`.
-Broken JSON does not fail the apply: you get a warning and the generated config is used.
 
 ## How to add your own theme
 
@@ -271,7 +209,7 @@ cd ~/.local/share/hwe/themes/mytheme
 rm -f wallpaper.png preview.png    # these are mocha's images, we'll make our own now
 
 # 2. Edit theme.toml
-#    → name, [sem] roles; [palette], [params], [font], [ui], [wallpaper] are optional
+#    → name, [sem] roles; [palette], [params], [font], [wallpaper] are optional
 
 # 3. Check the contract
 hwe theme validate mytheme
@@ -307,8 +245,8 @@ You don't have to edit a single template or a single config — only `theme.toml
   ```
 
   For `animated = true`, `just walls` also generates a seamless 144-frame, 24fps GIF at
-  1280×720 using `ffmpeg` from `pkg/dev.lst`. `awww` displays it on the desktop while
-  hyprlock/SDDM retain `wallpaper.png`; without `awww`, the static PNG is used instead.
+  1280×720 using `ffmpeg` from `pkg/dev.lst`. The desktop shell plays it under its fog while
+  hyprlock/SDDM retain `wallpaper.png`.
 
   | style     | what it draws                             | who it suits          |
   |-----------|-------------------------------------------|-----------------------|
@@ -332,7 +270,8 @@ You don't have to edit a single template or a single config — only `theme.toml
 - **`preview.png`** is generated by `scripts/genpreview.py` — a graphic identity card built
   from the theme palette, its typeface and a distinctive geometric motif. A softly blurred,
   darkened wallpaper sits behind the artwork; fake desktop widgets are not used. The name is
-  part of the artwork; selection is only an outline. Enter applies, and Escape cancels without
+  part of the artwork. In the picker the chosen card grows a little and gets a line of accent
+  light beneath it; Enter applies, and Escape cancels without
   changing the theme. Regenerate: `just previews`.
 - Your own photos/GIFs: drop them into `~/.config/hwe/themes/<name>/wallpapers/` — they show
   up in `hwe wall pick` next to the generated ones and stay outside the checkout. The legacy
@@ -344,6 +283,6 @@ You don't have to edit a single template or a single config — only `theme.toml
 `scripts/render-theme.py` reads `theme.toml`, checks the `[sem]` contract, then walks all of
 `templates/**/*.j2` and renders each into `config/…` (Jinja2, `StrictUndefined` — touching an
 undefined variable is an error). There are filters for the different syntaxes: `noh`
-(`#cba6f7`→`cba6f7`), `rgb`/`rgba` (Hyprland), `hexa` (`#cba6f7ed` — rofi/CSS parsers),
-`kcol` (`203,166,247` for KDE). After that,
+(`#cba6f7`→`cba6f7`), `rgb`/`rgba` (Hyprland), `kcol` (`203,166,247` for KDE), and Jinja's
+own `tojson` for the shell's `theme.json`. After that,
 `hwe theme apply` symlinks the result into `~/.config` and reloads the running applications.

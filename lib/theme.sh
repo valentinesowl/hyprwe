@@ -26,7 +26,7 @@ ${C_BOLD}Actions:${C_RESET}
   ${C_CYAN}list${C_RESET}              List available themes (current marked with *)
   ${C_CYAN}apply${C_RESET} [name]      Render + deploy a theme, then reload running apps
                     (no name re-applies the current theme — used by ${C_BOLD}hwe update${C_RESET})
-  ${C_CYAN}pick${C_RESET}              Pick a theme interactively via rofi (SUPER+SHIFT+T)
+  ${C_CYAN}pick${C_RESET}              Pick a theme in the shell picker (SUPER+SHIFT+T)
   ${C_CYAN}validate${C_RESET} <name>   Check a theme against the role contract (fail-loud)
   ${C_CYAN}current${C_RESET}           Print the currently applied theme
   ${C_CYAN}sddm${C_RESET}              Sync the SDDM login greeter to the current theme (needs root)
@@ -47,7 +47,7 @@ theme_main() {
     esac
 }
 
-# Plain list of theme names (one per line), for scripting / rofi. Both roots,
+# Plain list of theme names (one per line), for scripting / the picker. Both roots,
 # deduplicated: a name present in both appears once — `_theme_dir` decides which
 # one it resolves to.
 theme_names() {
@@ -105,24 +105,17 @@ print(value)
 PY
 }
 
-# Display labels stay separate from directory names, so current/no-preview
-# markers never corrupt the value passed to apply. Enter applies; Escape cancels.
+# Display labels stay separate from directory names: the picker answers with the
+# row's number, so a label never has to round-trip. Enter applies; Escape cancels.
 theme_pick() {
-    if pgrep -x rofi >/dev/null 2>&1; then pkill -x rofi; return 0; fi
-    need rofi rofi-wayland || return 1
     need python3 python-jinja || return 1
-    local cur name label icon rasi choice cur_label mesg
-    local -a names=() displays=() icons=()
+    local cur name label icon mesg choice
+    local -a names=() rows=()
     cur="$(_theme_current)"; cur="${cur:-none}"
-    cur_label=""
-    local missing=0
-    rasi="$HWE_ROOT/config/rofi/theme.rasi"
-    local args=(-dmenu -i -p "Theme" -show-icons)
-    [[ -f "$rasi" ]] && args+=(-theme "$rasi")
-    local sel=-1 i=0
+    local current=-1 i=0 cur_label=""
     while IFS= read -r name; do
         label="$(_theme_display_name "$name")"
-        [[ "$name" == "$cur" ]] && { sel=$i; label="● $label"; cur_label="$label"; }
+        [[ "$name" == "$cur" ]] && { current=$i; cur_label="$label"; }
         icon="$(_theme_dir "$name" 2>/dev/null)/preview.png"
         if [[ ! -f "$icon" ]]; then
             icon="$HWE_CACHE/theme-previews/$name.png"
@@ -130,38 +123,23 @@ theme_pick() {
                 && python3 "$HWE_ROOT/scripts/genpreview.py" "$(_theme_dir "$name")/theme.toml" "$icon" \
                     >/dev/null 2>&1 || icon=""
         fi
-        if [[ -n "$icon" ]]; then
-            icons+=("$icon")
-        else
-            icons+=("")
-            label="$label · no preview"
-            missing=1
-        fi
         names+=("$name")
-        displays+=("$label")
+        if [[ -n "$icon" ]]; then
+            rows+=("$label"$'\x1f'"$icon")
+        else
+            rows+=("$label · no preview")
+        fi
         i=$((i + 1))
     done < <(theme_names)
     mesg="Enter apply · Esc cancel"
     [[ -n "$cur_label" ]] && mesg="$cur_label · $mesg"
-    args+=(-mesg "$mesg")
-    [[ $missing -eq 1 ]] && args+=(-theme-str 'element { children: [ "element-icon", "element-text" ]; orientation: vertical; spacing: 6px; }')
-    [[ $sel -ge 0 ]] && args+=(-selected-row "$sel")
-    choice="$(
-        for i in "${!names[@]}"; do
-            if [[ -n "${icons[$i]}" ]]; then
-                printf '%s\0icon\x1f%s\n' "${displays[$i]}" "${icons[$i]}"
-            else
-                printf '%s\n' "${displays[$i]}"
-            fi
-        done | rofi "${args[@]}"
-    )" || return 0
-    [[ -n "$choice" ]] || return 0
-    for i in "${!names[@]}"; do
-        if [[ "${displays[$i]}" == "$choice" ]]; then
-            theme_apply "${names[$i]}"
-            return
-        fi
-    done
+    local -a args=(--index --look themes --prompt "Theme" --mesg "$mesg")
+    [[ $current -ge 0 ]] && args+=(--current "$current")
+    choice="$(printf '%s\n' "${rows[@]}" | pick "${args[@]}")" || return 0
+    if [[ "$choice" =~ ^[0-9]+$ ]] && (( choice < ${#names[@]} )); then
+        theme_apply "${names[$choice]}"
+        return
+    fi
     err "could not resolve theme selection: $choice"
     notify error "Theme selection failed" "The selected row did not match a theme"
     return 1
@@ -190,7 +168,7 @@ theme_validate() {
 
 # Config dirs the theme system renders into. `theme apply` symlinks each into
 # ~/.config so generated colours go live — scoped to exactly what we theme.
-_theme_config_dirs=(hypr kitty waybar rofi mako gtk-3.0 gtk-4.0 qt6ct)
+_theme_config_dirs=(hypr kitty quickshell gtk-3.0 gtk-4.0 qt6ct)
 
 _theme_deploy_links() {
     local cfg="$HWE_ROOT/config" name src dst
@@ -288,25 +266,6 @@ PY
     info "Kvantum theme HWE generated from $bn (restart Qt apps to apply)"
 }
 
-# Optional user Waybar overrides. Bar COMPOSITION (which modules, their order, a
-# module's on-click) is a user choice, not a theme's, so it lives OUTSIDE the
-# theme: ~/.config/hwe/waybar.jsonc is deep-merged over the freshly generated
-# config.jsonc on every apply (wbmerge.py). The user edits one small untracked
-# file; theme switches and `git pull` never clobber it. Best-effort: a broken
-# override warns and is ignored — it must never break the apply.
-_theme_waybar_overrides() {
-    local ov="$HWE_USER_CONFIG/waybar.jsonc"
-    local gen="$HWE_THEME_OUT/waybar/config.jsonc"
-    [[ -f "$ov" && -f "$gen" ]] || return 0
-    local merged
-    if merged="$(python3 "$HWE_ROOT/scripts/wbmerge.py" "$gen" "$ov" 2>/dev/null)"; then
-        printf '%s\n' "$merged" > "$gen"
-        info "applied Waybar overrides from $ov"
-    else
-        warn "$ov is not valid JSON — ignoring it"
-    fi
-}
-
 theme_apply() {
     local name="${1:-}"
     [[ -z "$name" ]] && name="$(_theme_current)"
@@ -322,18 +281,12 @@ theme_apply() {
     }
 
     log "Applying theme '$name'"
-    local reduced_motion=0
-    grep -qsE '^[[:space:]]*local[[:space:]]+reduced_motion[[:space:]]*=[[:space:]]*true[[:space:]]*$' \
-        "$HWE_USER_CONFIG/hypr.lua" && reduced_motion=1
-    if ! HWE_REDUCED_MOTION="$reduced_motion" \
-        python3 "$HWE_THEME_RENDER" "$t" "$HWE_TEMPLATES" "$HWE_THEME_OUT"; then
+    if ! python3 "$HWE_THEME_RENDER" "$t" "$HWE_TEMPLATES" "$HWE_THEME_OUT"; then
         notify error "Theme apply failed" "Run 'hwe theme validate $name' for details"
         return 1
     fi
     mkdir -p "$(dirname "$HWE_THEME_CURRENT")"
     printf '%s\n' "$name" > "$HWE_THEME_CURRENT"
-    # Layer the user's Waybar composition over the generated config, if any.
-    _theme_waybar_overrides || true
     # Symlink every rendered config dir into ~/.config (else colours aren't live).
     # Self-heals newly-added themed dirs on older boxes. Idempotent.
     _theme_deploy_links || {
@@ -380,22 +333,15 @@ _theme_reload() {
     if [[ -n "$sig" ]] && command -v hyprctl >/dev/null 2>&1; then
         export HYPRLAND_INSTANCE_SIGNATURE="$sig"
         hyprctl reload >/dev/null 2>&1 && info "hyprland reloaded"
-        # @import'd colours don't reload via SIGUSR2 — full restart.
-        # Wait for the old bar to die so we never spawn two.
-        pkill -x waybar 2>/dev/null
-        local i
-        for i in 1 2 3 4 5 6 7 8 9 10; do
-            pgrep -x waybar >/dev/null 2>&1 || break
-            sleep 0.2
-        done
-        pkill -9 -x waybar 2>/dev/null   # anything still lingering: force the field clear
-        hyprctl dispatch 'hl.dsp.exec_cmd("waybar")' >/dev/null 2>&1 && info "waybar (re)started"
-    else
-        # No compositor reachable (e.g. install time): best-effort signal only.
-        pgrep -x waybar >/dev/null 2>&1 && { pkill -SIGUSR2 waybar 2>/dev/null; info "waybar reloaded"; }
+    fi
+    # The desktop shell recolours itself from the theme.json just rendered (it
+    # watches the file); nothing to reload. Start it if it is not up.
+    if [[ -n "$sig" ]]; then
+        # shellcheck source=lib/shell.sh
+        source "$HWE_ROOT/lib/shell.sh"
+        HYPRLAND_INSTANCE_SIGNATURE="$sig" shell_ensure
     fi
 
-    command -v makoctl >/dev/null 2>&1 && makoctl reload >/dev/null 2>&1 && info "mako reloaded"
     pgrep -x kitty >/dev/null 2>&1 && { pkill -SIGUSR1 kitty 2>/dev/null; info "kitty reloaded"; }
     # Nudge GTK4/libadwaita into the theme's light/dark preference so unoverridden
     # defaults match. The generated gtk-4.0/settings.ini carries the resolved scheme

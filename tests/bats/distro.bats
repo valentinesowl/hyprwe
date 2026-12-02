@@ -73,15 +73,15 @@ translate() {
 }
 
 @test "an unmapped name passes through unchanged" {
-    # The common case: 65 of our 96 packages are spelled the same on both sides.
-    run translate hyprland waybar kitty
+    # The common case: most of our packages are spelled the same on both sides.
+    run translate hyprland dolphin kitty
     assert_success
-    assert_output $'hyprland\nwaybar\nkitty'
+    assert_output $'hyprland\ndolphin\nkitty'
 }
 
 @test "a renamed package becomes its local name" {
-    run translate mako
-    assert_output "mako-notifier"
+    run translate libnotify
+    assert_output "libnotify-bin"
 }
 
 @test "one name can map to several packages" {
@@ -95,34 +95,40 @@ translate() {
     assert_output ""
 }
 
+@test "the desktop shell is absent from Ubuntu's archive, so apt drops it" {
+    run translate quickshell
+    assert_success
+    assert_output ""
+}
+
 @test "translation preserves order and mixes mapped with unmapped" {
-    run translate kitty polkit waybar
-    assert_output $'kitty\npolkitd\nwaybar'
+    run translate kitty polkit dolphin
+    assert_output $'kitty\npolkitd\ndolphin'
 }
 
 @test "on arch nothing is translated at all" {
     # There is no pkg/map/pacman.map: Arch names ARE the canonical vocabulary, so
     # translation there must be an exact pass-through, drops included.
-    printf 'mako\npacman-contrib\n' > "$BATS_TEST_TMPDIR/in"
+    printf 'libnotify\nquickshell\npacman-contrib\n' > "$BATS_TEST_TMPDIR/in"
     run bash -c "
         export HWE_REPO_ROOT='$HWE_ROOT' HWE_DISTRO=arch
         $(declare -f distro_fn)
         distro_fn _pm_translate < '$BATS_TEST_TMPDIR/in'"
     assert_success
-    assert_output $'mako\npacman-contrib'
+    assert_output $'libnotify\nquickshell\npacman-contrib'
 }
 
 # ── need: distro-aware install hints ──────────────────────────────────────
 @test "a missing tool's install hint follows the running distro" {
     # `need`'s second argument is an Arch package name; on apt it must become the
     # apt command AND the translated name, not a pacman line for an Arch package.
-    HWE_DISTRO=arch   run distro_fn need __hwe_absent__ rofi-wayland
+    HWE_DISTRO=arch   run distro_fn need __hwe_absent__ libnotify
     assert_failure
-    [[ "$output" == *"sudo pacman -S rofi-wayland"* ]]
+    [[ "$output" == *"sudo pacman -S libnotify"* ]]
 
-    HWE_DISTRO=debian run distro_fn need __hwe_absent__ rofi-wayland
+    HWE_DISTRO=debian run distro_fn need __hwe_absent__ libnotify
     assert_failure
-    [[ "$output" == *"sudo apt install rofi"* ]]
+    [[ "$output" == *"sudo apt install libnotify-bin"* ]]
 }
 
 @test "a present tool needs nothing and succeeds silently" {

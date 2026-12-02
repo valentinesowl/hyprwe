@@ -25,7 +25,7 @@ Configs inside the VM are deployed as **symlinks** into the repository, so edits
 [VM guide](docs/VM.md).
 
 > **Never run `hwe install` / `hwe theme apply` / `hwe wall set` on your working machine
-> just to test something** — they restart the compositor and the bar, and they change your
+> just to test something** — they restart the compositor and the desktop shell, and they change your
 > login shell. That is what the VM is for. On bare metal the installer will refuse to start
 > from a graphical session anyway.
 
@@ -68,7 +68,7 @@ exceptions are narrow: `render-theme.py` pulls in jinja2, `genwall.py` uses nump
 ## Tests
 
 ```
-tests/                  pytest — theme engine, generators, waybar module, repo hygiene
+tests/                  pytest — theme engine, generators, the shell's helpers, repo hygiene
 tests/bats/             bats   — lib/common.sh, the hwe CLI, hwe theme
 ```
 
@@ -77,9 +77,8 @@ cover:
 
 - **The theme engine** — the role contract and its fail-loud behavior. A broken color does
   not crash the desktop, it repaints it; the only way to catch that is a test.
-- **`wbstat.py`** — the sensor lookup logic is written to travel across Intel/AMD/ARM/VM.
-  Your machine exercises exactly one of those branches; the tests feed it a fake `hwmon`
-  and check the rest.
+- **`scripts/pick.py`** — the bridge every hwe picker goes through. The tests talk to it
+  through a stand-in shell; a picker that hangs or answers the wrong row is a broken key.
 - **`genwall.py`** — determinism: the wallpapers are committed, and if a theme stops
   producing the same bytes, `just walls` will start quietly dirtying the working tree on
   every run.
@@ -100,8 +99,8 @@ Hyprland gets a single `theme.lua`, serialized as Lua and replaced atomically af
 template renders successfully; the other applications keep their native formats.
 
 Hence the rule: **if you change the look, change the template or the theme, not the
-generated file.** Files like `config/waybar/config.jsonc`, `config/*/colors.*`,
-`config/mako/config`, `hyprlock.conf` are **generated** and overwritten on every
+generated file.** Files like `config/hypr/theme.lua`, `config/*/colors.*`,
+`config/quickshell/hwe/theme.json`, `hyprlock.conf` are **generated** and overwritten on every
 `hwe theme apply` — your hand edit there will be lost. Look for the matching
 `templates/*.j2`.
 
@@ -119,7 +118,7 @@ generated file.** Files like `config/waybar/config.jsonc`, `config/*/colors.*`,
 
 ## Commits and PRs
 
-- Commits are short and to the point, in the present tense (`waybar: add cpu graph widget`).
+- Commits are short and to the point, in the present tense (`shell: show the layout on the band`).
 - One PR, one logical topic. Split anything large into a series.
 - If your change affects behavior on live hardware (login shell, greeter, autostart),
   describe in the PR how you verified it (ideally in the VM).

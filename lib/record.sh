@@ -3,11 +3,11 @@
 #
 #   hwe record          toggle: start full-screen capture, or stop a running one
 #   hwe record region   toggle: start a slurp-selected region instead
-#   hwe record status    print "recording" / "idle" (used by the waybar module)
+#   hwe record status    print "recording" / "idle"
 #
 # A single wf-recorder process is the source of truth: if one runs, any toggle
-# stops it (SIGINT finalises the .mp4). Output lands in ~/Videos. The waybar
-# custom/record module polls `hwe record status` and shows ● REC while active.
+# stops it (SIGINT finalises the .mp4). Output lands in ~/Videos. The band shows
+# a smouldering urgent dot while wf-recorder runs; a click on it stops it.
 #
 # Sourced by bin/hwe; relies on lib/common.sh helpers.
 
@@ -19,7 +19,7 @@ record_main() {
             ;;
         toggle | region) ;;
         help | -h | --help)
-            printf 'usage: hwe record [toggle|region|status]\n  toggle  start/stop a full-screen capture (-> ~/Videos)\n  region  start a capture of a slurp-selected region\n  status  print recording|idle (for the waybar module)\n' >&2
+            printf 'usage: hwe record [toggle|region|status]\n  toggle  start/stop a full-screen capture (-> ~/Videos)\n  region  start a capture of a slurp-selected region\n  status  print recording|idle\n' >&2
             return 0
             ;;
         *) err "unknown record action: ${1}"; printf 'usage: hwe record [toggle|region|status]\n' >&2; return 1 ;;

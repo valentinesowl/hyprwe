@@ -19,10 +19,6 @@ sddm                         # graphical greeter (bare metal); VM uses tty autol
 # --- Session plumbing ---
 polkit
 python-jinja                 # theme generator (hwe theme) — Jinja2 templates
-python-gobject               # Control Shelf — Python GObject introspection bindings
-gtk4                         # Control Shelf UI toolkit
-gtk4-layer-shell             # bottom layer-shell surface for hwe control
-pkgconf                      # locate the Gtk4LayerShell runtime before launch
 qt5-wayland
 qt6-wayland
 qt6ct                        # Qt app theming (Dolphin, SDDM, …) — QT_QPA_PLATFORMTHEME
@@ -31,13 +27,14 @@ adwaita-icon-theme           # icon set for GTK apps (referenced by gtk settings
 xdg-user-dirs
 xdg-utils
 
-# --- Terminal, bar, launcher, notifications, files (the "starter" set) ---
+# --- The desktop shell: band, notifications, levels, launcher, pickers ---
+quickshell                   # runs config/quickshell/hwe (hwe shell)
+python-numpy                 # the shell's fog density map (density.py; magick reads the picture)
+libnotify                    # notify-send — HWE's feedback, told on the shell's line
+
+# --- Terminal, files (the "starter" set) ---
 kitty                        # terminal
 nano                         # default text editor for personal-layer source actions
-waybar                       # status bar
-rofi-wayland                 # application launcher (rofi with native layer-shell)
-mako                         # notification daemon
-libnotify                    # notify-send — themed HWE feedback through mako
 dolphin                      # GUI file manager (SUPER+N) — Qt, themed via qt6ct/Fusion
 gwenview                     # image viewer — default for image/* opened from Dolphin;
                              # KDE-native (kvantum-themed), thumbnails + folder browsing.
@@ -56,8 +53,8 @@ wireplumber
 networkmanager
 network-manager-applet
 
-# --- Utilities used by keybinds / bar ---
-brightnessctl                # backlight control
+# --- Utilities used by keybinds / the shell ---
+brightnessctl                # backlight control (the shell's light level)
 grim                         # screenshots
 slurp                        # region selection
 satty                        # screenshot annotation (grim | satty)
@@ -65,16 +62,12 @@ wl-clipboard                 # clipboard
 cliphist                     # clipboard history (hwe clip, SUPER+C)
 hyprpicker                   # screen colour picker (SUPER+SHIFT+C)
 wf-recorder                  # screen recording (hwe record)
-swayosd                      # on-screen volume/brightness/caps OSD
 playerctl                    # media keys (play/pause/next/prev)
-imagemagick                  # wallpaper-picker thumbnails (hwe wall pick)
+imagemagick                  # wallpaper-picker thumbnails, the shell's wallpaper luminance
 wdisplays                    # GUI monitor layout (wlr-output-management)
 lm_sensors                   # `sensors` — for humans checking temps on a new box.
-                             # The BAR does not need it: the coretemp/k10temp
-                             # drivers ship with the kernel and autoload off the
-                             # hardware's own alias, and wbstat.py reads sysfs
-                             # directly. Declared because it otherwise arrives
-                             # only as a transitive dep of mesa.
+                             # Nothing in HWE reads it. Declared because it
+                             # otherwise arrives only as a transitive dep of mesa.
 
 # --- Bluetooth ---
 bluez                        # bluetooth stack

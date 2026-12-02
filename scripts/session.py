@@ -322,16 +322,7 @@ def selector(client: dict[str, Any]) -> str:
 
 
 def application_environment() -> dict[str, str]:
-    env = os.environ.copy()
-    preloads = [
-        entry for entry in env.get("LD_PRELOAD", "").split(":")
-        if entry and Path(entry).name != "libgtk4-layer-shell.so"
-    ]
-    if preloads:
-        env["LD_PRELOAD"] = ":".join(preloads)
-    else:
-        env.pop("LD_PRELOAD", None)
-    return env
+    return os.environ.copy()
 
 
 def default_spawn(command: list[str]) -> None:

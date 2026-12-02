@@ -1,7 +1,9 @@
 local terminal = "kitty"
 local file_manager = "dolphin"
 local browser = "firefox"
-local launcher = "rofi -show drun"
+-- The desktop shell (config/quickshell/hwe) answers these over IPC.
+local shell = "quickshell ipc -c hwe call "
+local launcher = shell .. "picker apps"
 
 local function bind(keys, action, description, flags)
     local options = flags or {}
@@ -15,7 +17,6 @@ bind("SUPER + N", hl.dsp.exec_cmd(file_manager), "File manager (Dolphin)")
 bind("SUPER + B", hl.dsp.exec_cmd(browser), "Web browser")
 bind("SUPER + R", hl.dsp.exec_cmd(launcher), "Application launcher")
 bind("SUPER + A", hl.dsp.exec_cmd("hwe center"), "hyprwe command center")
-bind("SUPER + SHIFT + Up", hl.dsp.exec_cmd("hwe control"), "Bottom Control Shelf")
 bind("SUPER + Q", hl.dsp.window.close(), "Close window")
 bind("SUPER + V", hl.dsp.window.float(), "Toggle floating")
 bind("SUPER + F", hl.dsp.window.fullscreen(), "Fullscreen")
@@ -34,6 +35,7 @@ bind("SUPER + ALT + R", hl.dsp.exec_cmd("hwe record"), "Record the whole screen"
 bind("SUPER + ALT + S", hl.dsp.exec_cmd("hwe record region"), "Record a selected region")
 bind("SUPER + SHIFT + Q", hl.dsp.exit(), "Exit Hyprland session")
 bind("SUPER + SPACE", hl.dsp.exec_cmd("hyprctl switchxkblayout current next"), "Cycle keyboard layout", { locked = true, submap_universal = true })
+bind("SUPER + Return", hl.dsp.exec_cmd(shell .. "fog answer"), "Answer the notification")
 
 -- Screenshots.
 bind("Print", hl.dsp.exec_cmd("hwe screenshot screen"), "Whole screen to clipboard")
@@ -42,13 +44,18 @@ bind("SUPER + Print", hl.dsp.exec_cmd("hwe screenshot file"), "Region to file")
 bind("SUPER + SHIFT + Print", hl.dsp.exec_cmd("hwe screenshot annotate"), "Annotate region")
 bind("SUPER + P", hl.dsp.exec_cmd("hwe screenshot annotate"), "Annotate region")
 
--- Volume and brightness; repeating and locked match the former bindel/bindl flags.
-bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("swayosd-client --output-volume raise"), "Raise volume", { repeating = true, locked = true })
-bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("swayosd-client --output-volume lower"), "Lower volume", { repeating = true, locked = true })
-bind("XF86AudioMute", hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"), "Mute audio", { locked = true })
-bind("XF86AudioMicMute", hl.dsp.exec_cmd("swayosd-client --input-volume mute-toggle"), "Mute microphone", { locked = true })
-bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("swayosd-client --brightness raise"), "Raise brightness", { repeating = true, locked = true })
-bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("swayosd-client --brightness lower"), "Lower brightness", { repeating = true, locked = true })
+-- Volume, microphone and brightness go to the shell's right edge, which shows the
+-- level it sets. Without the shell the same keys still work, silently.
+local function level(keys, call, fallback, description, repeating)
+    bind(keys, hl.dsp.exec_cmd(shell .. "levels " .. call .. " || " .. fallback), description,
+        { repeating = repeating, locked = true })
+end
+level("XF86AudioRaiseVolume", "up vol", "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+", "Raise volume", true)
+level("XF86AudioLowerVolume", "down vol", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-", "Lower volume", true)
+level("XF86AudioMute", "mute vol", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", "Mute audio", false)
+level("XF86AudioMicMute", "mute mic", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", "Mute microphone", false)
+level("XF86MonBrightnessUp", "up light", "brightnessctl -q set 5%+", "Raise brightness", true)
+level("XF86MonBrightnessDown", "down light", "brightnessctl -q set 5%-", "Lower brightness", true)
 
 bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), "Play or pause media", { locked = true })
 bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), "Pause media", { locked = true })

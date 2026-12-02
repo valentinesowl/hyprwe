@@ -46,7 +46,6 @@ def test_live_ipc_uses_only_lua_dispatchers(repo):
     text += (repo / "config/hypr/hypridle.conf").read_text()
     for old in ("dispatch exec ", "dispatch exit", "dispatch dpms "):
         assert old not in text
-    assert 'hl.dsp.exec_cmd("waybar")' in text
     assert "hl.dsp.exit()" in text
     assert text.count("hl.dsp.dpms") == 3
 
@@ -73,21 +72,20 @@ def test_personal_layer_supports_persistent_reduced_motion(repo):
     text = (repo / "provision/userlayer/hypr.lua").read_text()
     assert "local reduced_motion = true" in text
     assert "animations = { enabled = false }" in text
-    assert 'hl.animation({ leaf = "borderangle", enabled = false })' in text
     assert "preserved by theme apply and hwe update" in text
 
 
-def test_waybar_motion_is_generated_from_the_personal_preference(repo):
-    style = (repo / "config/waybar/style.css").read_text()
-    template = (repo / "templates/waybar/theme.css.j2").read_text()
-    assert "transition: color" not in style
-    assert "{% if not params.reduced_motion %}" in template
-    assert "transition: all {{ params.bar_ws_speed }}ms ease" in template
+def test_workspace_motion_is_the_shells_fog_front(repo):
+    # Hyprland's workspace slide and the shell's front of fog are one gesture:
+    # same 800ms, same curve — neither may drift on its own.
+    template = (repo / "templates/hypr/theme.lua.j2").read_text()
+    front = (repo / "config/quickshell/hwe/WsFront.qml").read_text()
+    assert 'hl.curve("fog", { type = "bezier", points = { { 0.45, 0 }, { 0.2, 1 } } })' in template
+    assert 'leaf = "workspaces", enabled = true, speed = 8, bezier = "fog", style = "slidefade 12%"' in template
+    assert "duration: 800" in front and "[0.45, 0, 0.2, 1, 1, 1]" in front
 
 
-def test_notification_layer_has_no_compositor_backdrop(repo):
+def test_no_layer_rules_for_the_replaced_surfaces(repo):
     text = (repo / "config/hypr/windowrules.lua").read_text()
-    mako_rules = [line for line in text.splitlines() if "mako|notifications" in line]
-    assert len(mako_rules) == 1
-    assert "no_anim = true" in mako_rules[0]
-    assert "blur = true" not in mako_rules[0]
+    for gone in ("waybar", "rofi", "mako", "hwe-control"):
+        assert gone not in text

@@ -14,7 +14,6 @@ never rewritten afterwards.
 | `hypr.lua` | displays, input, keybinds — required **last**, so it overrides what hyprwe ships |
 | `packages.lst` | extra packages for this machine (the distribution's own) |
 | `packages-aur.lst` | the same, from the AUR (Arch; skipped on Ubuntu) |
-| `waybar.jsonc` | your bar's composition — merged over the generated config on every theme apply |
 | `hyprsunset.conf` | your night-light schedule — `hwe sunset` toggles it |
 | `kanshi.conf` | your monitor profiles — dock and the layout follows, undock and it snaps back |
 | `themes/` | hyprwe's own notes per theme — which theme is applied, which wallpaper each one uses |
@@ -24,10 +23,10 @@ $EDITOR ~/.config/hwe/hypr.lua    # your monitors go here, not in config/hypr/mo
 hyprctl reload                     # SUPER+SHIFT+R
 ```
 
-For reduced motion, uncomment `local reduced_motion = true` in that file, reload Hyprland
-and run `hwe theme apply` once. The personal block disables window animations, blur and the
-infinite `borderangle` loop; the renderer also sets every Waybar transition to zero. Without
-it, workspaces and indicators keep their calm 220ms transitions. The setting survives updates.
+For reduced motion, uncomment `local reduced_motion = true` in that file and reload
+Hyprland. The personal block disables window and workspace animations and blur; the setting
+survives updates. The desktop shell's own motion — the light along the band, the fog that
+gathers around a window — is not reduced by it yet.
 
 For a laptop that meets a dock, `kanshi.conf` is the better home for the monitors: a
 profile applies the moment its outputs are all connected. Use one owner per output — a
@@ -62,12 +61,12 @@ The entry point is `config/hypr/hyprland.lua`, which requires each module separa
 | `environment.lua` | session environment variables |
 | `monitors.lua` | the fallback output rule (**yours** go in `~/.config/hwe/hypr.lua`) |
 | `appearance.lua` | general / decoration / blur / curves / animations |
-| `theme.lua` | **generated** — border, geometry, opacity and animation speed |
+| `theme.lua` | **generated** — the fog's border and veil, geometry, opacity, animations |
 | `input.lua` | keyboard (us/ru), touchpad, gestures |
 | `keybindings.lua` | described keybinds |
-| `windowrules.lua` | window and layer rules |
+| `windowrules.lua` | window rules |
 | `session-layout.lua` | Lua layout provider for exact session restore |
-| `autostart.lua` | one `hyprland.start` handler for session programs |
+| `autostart.lua` | one `hyprland.start` handler for session programs, the desktop shell among them |
 
 Last of all, `~/.config/hwe/hypr.lua` overrides everything above it. `hypridle.conf` handles
 idle → lock/DPMS, and `hyprlock.conf` is generated. On every login `hwe checkconfig --notify`
@@ -76,11 +75,12 @@ puts syntax errors on screen, should Hyprland change its grammar.
 ## Main keybindings
 
 `SUPER+T` terminal · `SUPER+N` files · `SUPER+B` browser · `SUPER+R` launcher ·
+`SUPER+Return` answer the notification on screen ·
 `SUPER+Q` close · `SUPER+V` floating · `SUPER+F` fullscreen · `SUPER+←↑↓→` focus ·
 `SUPER+SHIFT+←↑↓→` move the window · `SUPER+1..0` workspaces · `SUPER+X` scratchpad ·
 `SUPER+S` then `1..9` save session · `SUPER+S` then `SHIFT+1..9` restore session ·
-a persistent Waybar indicator shows the active mode; an operation, repeated `SUPER+S`, Escape,
-unrelated input or clicking the indicator returns to normal bindings ·
+the band spells out the mode's keys while it lasts; an operation, repeated `SUPER+S`, Escape
+or unrelated input returns to normal bindings ·
 `SUPER+L` / `SUPER+Escape` lock · `SUPER+Space` us↔ru layout ·
 `SUPER+SHIFT+T` theme · `SUPER+SHIFT+W` wallpaper · `SUPER+SHIFT+E` power menu ·
 `SUPER+/` bind cheatsheet · `SUPER+C` clipboard · `SUPER+SHIFT+C` colour picker ·

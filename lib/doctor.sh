@@ -175,6 +175,64 @@ _doctor_user_layer() {
     return $rc
 }
 
+# The desktop shell (config/quickshell/hwe): installed, themed, running, and the
+# one telling notifications. Plus what it replaced: our links of the waybar/mako/
+# rofi era — dangling, or kept alive by the files `hwe theme` generated there then
+# — are drift `hwe update` removes (_retire_replaced_configs), and a mako still installed
+# is worth a word — D-Bus starts it on the first notification while the shell is
+# down, and from then on it holds the name the shell needs.
+_doctor_shell() {
+    local rc=0 name dst owner
+    if ! command -v quickshell >/dev/null 2>&1; then
+        if [[ "$(_distro_family 2>/dev/null)" == apt ]]; then
+            info "no desktop shell: Ubuntu's archive does not package Quickshell yet"
+        else
+            warn "Quickshell is not installed — no band, notifications, launcher or pickers"
+            info "install it with: ${C_BOLD}hwe update${C_RESET}"
+            rc=1
+        fi
+    elif [[ ! -f "$HWE_ROOT/config/quickshell/hwe/theme.json" ]]; then
+        warn "the desktop shell has no theme yet (config/quickshell/hwe/theme.json)"
+        info "generate it with: ${C_BOLD}hwe theme apply${C_RESET}"
+        rc=1
+    elif _doctor_hypr_session; then
+        if _shell_running; then
+            owner="$(busctl --user --no-pager status org.freedesktop.Notifications 2>/dev/null \
+                | sed -n 's/^Comm=//p' | head -n1 || true)"
+            if [[ -n "$owner" && "$owner" != quickshell* ]]; then
+                warn "notifications are held by $owner, not the desktop shell"
+                info "fix: ${C_BOLD}hwe shell restart${C_RESET}"
+                rc=1
+            else
+                ok "desktop shell running"
+            fi
+        else
+            warn "the desktop shell is not running"
+            info "start it: ${C_BOLD}hwe shell start${C_RESET}"
+            rc=1
+        fi
+    else
+        info "no running Hyprland session — skipping the desktop-shell check"
+    fi
+
+    for name in $HWE_RETIRED_CONFIGS; do
+        dst="$HOME/.config/$name"
+        [[ -L "$dst" && "$(readlink "$dst")" == "$HWE_ROOT/config/"* ]] || continue
+        if [[ -e "$dst" ]]; then
+            # Alive only through files `hwe theme` generated before the shell.
+            warn "left over from before the desktop shell: ~/.config/$name"
+        else
+            warn "dangling symlink: ~/.config/$name (replaced by the desktop shell)"
+        fi
+        info "remove it with: ${C_BOLD}hwe update${C_RESET}"
+        rc=1
+    done
+    if command -v mako >/dev/null 2>&1; then
+        info "mako is still installed; the shell replaces it (D-Bus may start it while the shell is down)"
+    fi
+    return $rc
+}
+
 doctor_host() {
     log "Checking this installed HWE machine for drift..."
     local fail=0
@@ -207,6 +265,9 @@ doctor_host() {
         info "re-link with: ${C_BOLD}hwe update${C_RESET} (backs up anything foreign)"
         fail=1
     fi
+
+    # --- the desktop shell ------------------------------------------------
+    _doctor_shell || fail=1
 
     # --- the personal layer ----------------------------------------------
     _doctor_user_layer || fail=1

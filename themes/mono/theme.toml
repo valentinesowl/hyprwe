@@ -15,7 +15,7 @@ bg_dark    = "#050505"
 bg_normal  = "#0a0a0a"
 bg_light   = "#121212"
 bg_lighter = "#1b1b1b"
-# text (dim -> max contrast): every ink clears small-text contrast on the bar
+# text (dim -> max contrast): every ink clears small-text contrast on the band
 fg_dim     = "#8a8a8a"
 fg_normal  = "#b5b5b5"
 fg_bright  = "#e6e6e6"
@@ -42,18 +42,10 @@ rounding      = 6
 gaps_in       = 6
 gaps_out      = 12
 border_size   = 1
-# Medium window glass; the slightly denser bar preserves small-text contrast.
+# Medium window glass.
 opacity       = 0.85
-bar_opacity   = 0.90
 blur_passes   = 2
 blur_size     = 4
-bar_height    = 28
-bar_float     = false
-bar_gap       = 6
-bar_gap_x     = 8
-bar_radius    = 10
-bar_ws_indicator = "underline"
-bar_ws_speed     = 220
 
 [font]
 family          = "GeistMono Nerd Font"
@@ -61,9 +53,6 @@ icon_family     = "Symbols Nerd Font Mono"
 fallback_family = "JetBrains Mono"
 ui_family       = "Noto Sans"
 terminal        = 9.5
-bar             = 12
-launcher        = 12
-notify          = 11
 gtk             = 11
 
 [wallpaper]

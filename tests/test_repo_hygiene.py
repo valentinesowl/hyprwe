@@ -186,8 +186,11 @@ def test_library_modules_are_sourced_not_run(repo, lib):
     assert not os.access(path, os.X_OK), f"lib/{lib} is executable but is meant to be sourced"
 
 
-@pytest.mark.parametrize("script", ["genwall.py", "genpreview.py", "render-theme.py", "wbstat.py"])
+@pytest.mark.parametrize("script", ["scripts/genwall.py", "scripts/genpreview.py",
+                                    "scripts/render-theme.py", "scripts/pick.py",
+                                    "config/quickshell/hwe/updates.py",
+                                    "config/quickshell/hwe/density.py"])
 def test_python_scripts_declare_an_interpreter(repo, script):
-    """wbstat.py is exec'd by waybar by path — a missing shebang breaks the bar."""
-    first = (repo / "scripts" / script).read_text().splitlines()[0]
-    assert first == "#!/usr/bin/env python3", f"scripts/{script}: bad shebang {first!r}"
+    """Run by path or by name — a missing shebang is a tool that cannot start."""
+    first = (repo / script).read_text().splitlines()[0]
+    assert first == "#!/usr/bin/env python3", f"{script}: bad shebang {first!r}"

@@ -328,6 +328,52 @@ _deploy_configs() {
     fi
 }
 
+# Components the desktop shell replaced in HWE 3.0. Their tracked files left the
+# repo, but a machine deployed before still has what `hwe theme` generated into
+# config/waybar, mako and rofi (git ignored it then): that keeps the dirs alive,
+# so the deploy glob would link them again and git would list them as untracked.
+# Exactly those generated files go (the names 2.2 ignored), then the dir if it
+# is empty — a file anyone else put there keeps it. Then only OUR link, once
+# dangling, goes; a real directory or a link elsewhere belongs to someone.
+# The packages stay installed (removing software is the user's call); `hwe shell
+# start` stops the running programs, since mako would otherwise hold the
+# notification name. Runs before _deploy_configs.
+HWE_RETIRED_CONFIGS="waybar mako rofi"
+HWE_RETIRED_GENERATED="waybar/colors.css waybar/config.jsonc waybar/theme.css mako/config
+rofi/colors.rasi rofi/center.rasi rofi/wallpaper.rasi rofi/powermenu.rasi rofi/theme.rasi
+rofi/keys.rasi"
+
+_retire_replaced_configs() {
+    local name dst target file
+    for file in $HWE_RETIRED_GENERATED; do
+        # Never a file git still tracks: on an older checkout these dirs are live.
+        git -C "$HWE_ROOT" ls-files --error-unmatch "config/$file" >/dev/null 2>&1 && continue
+        rm -f "$HWE_ROOT/config/$file"
+    done
+    for name in $HWE_RETIRED_CONFIGS; do
+        [[ -d "$HWE_ROOT/config/$name" ]] && rmdir "$HWE_ROOT/config/$name" 2>/dev/null || true
+        dst="$HOME/.config/$name"
+        [[ -L "$dst" && ! -e "$dst" ]] || continue
+        target="$(readlink "$dst")"
+        [[ "$target" == "$HWE_ROOT/config/"* ]] || continue
+        rm -f "$dst"
+        info "removed ~/.config/$name (replaced by the desktop shell)"
+    done
+    return 0
+}
+
+# Quickshell is in Arch's repositories but not in Ubuntu's archive: without it
+# the session has no band, notifications, levels, launcher or pickers. Say so
+# once, plainly, instead of leaving a bare desktop to explain itself.
+_warn_no_shell() {
+    command -v quickshell >/dev/null 2>&1 && return 0
+    warn "Quickshell is not installed — the desktop shell (band, notifications,"
+    warn "launcher, pickers) cannot run on this machine"
+    [[ "$(_distro_family)" == apt ]] \
+        && info "Ubuntu's archive does not package Quickshell yet; HWE on Ubuntu waits for it"
+    return 0
+}
+
 # --- session / services ---------------------------------------------------
 
 # Guest-only integration packages (qemu-guest-agent, spice-vdagent). Installed
@@ -342,8 +388,8 @@ _install_vm_packages() {
 # Debian/Ubuntu ship systemd USER units for session programs and enable them the
 # moment the package installs; Arch ships none of these. HWE starts the same
 # programs itself from config/hypr/autostart.lua, so on apt you end up running
-# two of each: two bars (you can see it on screen), two idle daemons racing to
-# lock, two wallpaper daemons fighting over the same output.
+# two of each: two idle daemons racing to lock, two wallpaper daemons fighting
+# over the same output.
 #
 # Neither owner is wrong — there are simply two of them. autostart.lua is the
 # one this project documents, themes and reloads, so the packaged units stand
@@ -353,7 +399,7 @@ _install_vm_packages() {
 # `--global` edits /etc/systemd/user/*.wants, which is where these symlinks
 # actually live, and needs no running user session — this runs from cloud-init,
 # where there is none.
-HWE_DUPLICATE_USER_UNITS="waybar.service hypridle.service mako.service hyprpaper.service hyprsunset.service"
+HWE_DUPLICATE_USER_UNITS="hypridle.service hyprpaper.service hyprsunset.service"
 
 _disable_duplicate_user_units() {
     [[ "$(_distro_family)" == apt ]] || return 0
@@ -380,10 +426,9 @@ _disable_duplicate_user_units() {
 # ship by default. This whole path is gated on actually seeing an NVIDIA GPU AND
 # on bare metal (a VM uses virtio-gpu) — an Intel/AMD machine never touches it.
 #
-# CAVEAT: this rewrites the boot chain (mkinitcpio MODULES + initramfs). It is
-# NOT undone by `hwe uninstall`, and — unlike the rest of HWE — it is UNVERIFIED
-# on real NVIDIA hardware. HWE_NO_NVIDIA=1 skips it entirely; HWE_NVIDIA_DRIVER
-# pins the package if generation detection guesses wrong.
+# CAVEAT: this rewrites the boot chain (mkinitcpio MODULES + initramfs), and
+# `hwe uninstall` does NOT undo that layer. HWE_NO_NVIDIA=1 skips it entirely;
+# HWE_NVIDIA_DRIVER pins the package if generation detection guesses wrong.
 
 # Pure: map an NVIDIA chip codename (TU116, GA104, GP104, …) to its driver
 # package. Open kernel modules cover Turing and newer; older cards (and Volta)
@@ -479,7 +524,7 @@ _setup_nvidia() {
 
     log "Configuring NVIDIA: driver + DRM modeset + initramfs"
     warn "this rewrites /etc/mkinitcpio.conf and rebuilds the initramfs"
-    warn "'hwe uninstall' does NOT revert it, and it is unverified on real NVIDIA hardware"
+    warn "'hwe uninstall' does NOT revert the NVIDIA boot-chain changes"
     confirm "Set up NVIDIA (driver '$driver')?" || { info "skipped NVIDIA setup"; return 0; }
 
     local pkgs=("$driver" nvidia-utils egl-wayland) k
@@ -645,6 +690,22 @@ EOF
 
 _hwe_zshenv_begin='# >>> HWE zsh >>>'
 _hwe_zshenv_end='# <<< HWE zsh <<<'
+# shellcheck disable=SC2016  # the line is written literally; zsh expands it
+_hwe_zshenv_line='export ZDOTDIR="$HOME/.config/zsh"'
+
+# The block's lines, for awk: begin, our one line, end. Installers 2.0–2.2 dropped
+# the end marker when they rewrote an existing block, so a block may also be just
+# begin + our line; whatever follows it is the user's and stays (a line someone
+# wrote inside the block too — only our own line and the markers are ours). Both
+# awk programs below read a block that way, so a damaged file heals on the next
+# install and an uninstall never eats the lines after it.
+# shellcheck disable=SC2016  # awk program: $0 is awk's, not the shell's
+_hwe_zshenv_awk='
+    $0 == begin { inside = 1; next }
+    $0 == end { inside = 0; next }
+    inside && $0 == line { next }
+    { inside = 0 }
+'
 
 _zshenv_install_block() {
     local file="$HOME/.zshenv" tmp existed=0 begins=0 ends=0 input=/dev/null
@@ -653,7 +714,12 @@ _zshenv_install_block() {
     if [[ $existed -eq 1 ]]; then
         begins="$(grep -Fxc "$_hwe_zshenv_begin" "$file" || true)"
         ends="$(grep -Fxc "$_hwe_zshenv_end" "$file" || true)"
-        if [[ "$begins" -gt 1 || "$ends" -gt 1 || "$begins" != "$ends" ]]; then
+        # Begin + our line and no end is the 2.0–2.2 damage above, healed here;
+        # any other mismatch is not ours to guess at.
+        if [[ "$begins" == 1 && "$ends" == 0 ]] \
+            && [[ "$(grep -Fx -A1 "$_hwe_zshenv_begin" "$file" | tail -n1)" == "$_hwe_zshenv_line" ]]; then
+            :
+        elif [[ "$begins" -gt 1 || "$ends" -gt 1 || "$begins" != "$ends" ]]; then
             err "$file has malformed HWE markers — leaving it unchanged"
             return 1
         fi
@@ -668,20 +734,15 @@ _zshenv_install_block() {
 
     log "Updating the HWE block in ~/.zshenv"
     tmp="$(mktemp "$HOME/.zshenv.hwe.XXXXXX")"
-    awk -v begin="$_hwe_zshenv_begin" -v end="$_hwe_zshenv_end" '
-        $0 == begin {
-            found = 1; inside = 1
-            print begin
-            print "export ZDOTDIR=\"$HOME/.config/zsh\""
-            next
-        }
-        $0 == end && inside { inside = 0; next }
+    awk -v begin="$_hwe_zshenv_begin" -v end="$_hwe_zshenv_end" -v line="$_hwe_zshenv_line" '
+        $0 == begin && !found { found = 1; print begin; print line; print end }
+        '"$_hwe_zshenv_awk"'
         !inside { print }
         END {
             if (!found) {
                 if (NR > 0) print ""
                 print begin
-                print "export ZDOTDIR=\"$HOME/.config/zsh\""
+                print line
                 print end
             }
         }
@@ -695,9 +756,8 @@ _zshenv_remove_block() {
     [[ -f "$file" ]] || return 0
     grep -Fxq "$_hwe_zshenv_begin" "$file" || return 0
     tmp="$(mktemp "$HOME/.zshenv.hwe.XXXXXX")"
-    awk -v begin="$_hwe_zshenv_begin" -v end="$_hwe_zshenv_end" '
-        $0 == begin { inside = 1; next }
-        $0 == end && inside { inside = 0; next }
+    awk -v begin="$_hwe_zshenv_begin" -v end="$_hwe_zshenv_end" -v line="$_hwe_zshenv_line" '
+        '"$_hwe_zshenv_awk"'
         !inside { print }
     ' "$file" > "$tmp"
     if ! grep -q '[^[:space:]]' "$tmp" && [[ "$(_hwe_state_get zshenv_created)" == 1 ]]; then
@@ -804,7 +864,7 @@ _pacman_sync() {
 _install_preflight() {
     if [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" && "${HWE_UNATTENDED:-0}" != 1 && "${HWE_FORCE:-0}" != 1 ]]; then
         err "refusing to install from inside a running graphical session"
-        info "theme apply reloads the compositor + restarts the bar and would disrupt it"
+        info "theme apply reloads the compositor + starts the desktop shell and would disrupt it"
         info "switch to a TTY (Ctrl+Alt+F3), log in there, and run 'hwe install'"
         info "(or set HWE_FORCE=1 to override)"
         exit 1
@@ -818,7 +878,7 @@ _install_preflight() {
     local dup=""
     [[ "$(_distro_family)" == apt ]] \
         && dup="
-  • stand down packaged user units HWE starts itself   ${C_DIM}(waybar, mako, hypridle, hyprpaper)${C_RESET}"
+  • stand down packaged user units HWE starts itself   ${C_DIM}(hypridle, hyprpaper, hyprsunset)${C_RESET}"
     local up="no  ${C_DIM}(HWE_FULL_UPGRADE=1 to enable)${C_RESET}"
     case "$(_distro_family)" in
         pacman) local upcmd="pacman -Su" ;;
@@ -886,6 +946,7 @@ install_main() {
     # generated files individually, so they must exist at deploy time. (Subdir
     # configs are fine — the whole dir is symlinked regardless.)
     _apply_default_theme
+    _retire_replaced_configs
     _deploy_configs
     _set_default_apps
     _setup_shell
@@ -896,6 +957,7 @@ install_main() {
     echo
     ok "HWE install complete."
     info "Hyprland config is health-checked at each login (hwe checkconfig)"
+    _warn_no_shell
     # Match the path _setup_login just configured — same condition it branched
     # on. A manual install in a VM got tty1 autologin, and pointing that user at
     # an SDDM greeter describes a login screen they will never see.

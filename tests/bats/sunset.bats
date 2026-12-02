@@ -2,10 +2,10 @@
 # lib/sunset.sh — `hwe sunset`, the night-light toggle.
 #
 # The daemon itself (hyprsunset, the colour matrix) is out of scope; what IS
-# testable anywhere is the dispatch, the toggle's direction, and the exact
-# waybar contract: JSON with a class while the binary exists, EMPTY output
-# where it does not (that emptiness is what hides the bar module on Ubuntu's
-# archive path — assert it, or a refactor could turn "hidden" into an error).
+# testable anywhere is the dispatch, the toggle's direction, and the status the
+# band's moon reads: on/off while the binary exists, NOTHING on stdout where it
+# does not (that emptiness is what hides the moon on Ubuntu's archive path —
+# assert it, or a refactor could print a word the band would show).
 
 bats_require_minimum_version 1.5.0
 
@@ -49,23 +49,18 @@ hwe_sunset() {
     [[ "$stderr" == *"not installed"* ]]
 }
 
-@test "waybar status carries a glyph, a class and the click action" {
-    FAKE_RUNNING=1 run hwe_sunset _sunset_status --waybar
+@test "status is a single word the band reads" {
+    FAKE_RUNNING=1 run --separate-stderr hwe_sunset _sunset_status
     assert_success
-    assert_output --partial '"class":"on"'
-    assert_output --partial '"text":"󰖔"'
-    refute_output --partial 'ON'
-    assert_output --partial 'Left click: turn off'
-    FAKE_RUNNING=0 run hwe_sunset _sunset_status --waybar
-    assert_output --partial '"class":"off"'
-    assert_output --partial '"text":"󰖔"'
-    refute_output --partial 'OFF'
-    assert_output --partial 'Left click: turn on'
+    assert_output "on"
+    FAKE_RUNNING=0 run --separate-stderr hwe_sunset _sunset_status
+    assert_success
+    assert_output "off"
 }
 
-@test "waybar status is EMPTY and ok without the binary — that is what hides the module" {
-    FAKE_AVAILABLE=0 run hwe_sunset _sunset_status --waybar
-    assert_success
+@test "without the binary nothing reaches stdout — that is what hides the moon" {
+    FAKE_AVAILABLE=0 run --separate-stderr hwe_sunset _sunset_status
+    assert_failure
     assert_output ""
 }
 
@@ -95,11 +90,3 @@ hwe_sunset() {
     [[ "$stderr" == *"unknown sunset action: frobnicate"* ]]
 }
 
-
-@test "waybar status is one line of valid JSON" {
-    FAKE_RUNNING=1 run hwe_sunset _sunset_status --waybar
-    assert_success
-    [[ "$output" != *$'\n'* ]]
-    run python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["text"] == "󰖔"; assert "\n" in d["tooltip"]' <<< "$output"
-    assert_success
-}
