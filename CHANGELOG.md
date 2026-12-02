@@ -29,9 +29,9 @@ the three sources cannot drift apart.
 ### Changed
 
 - **Windows speak the same language.** A neutral border of `fg_dim` that dissolves downward
-  replaces the per-theme rotating gradient, the windows you are not in sink into the fog
-  (on `linen` and `paper` they turn translucent rather than darker), and a workspace switch
-  dissolves sideways in step with the shell.
+  replaces the per-theme rotating gradient, and a workspace switch dissolves sideways in
+  step with the shell. Windows you are not in are not dimmed: a terminal beside the one you
+  type in stays as legible.
 - **hwe's pickers talk to the shell directly** through `scripts/pick.py`, not through Rofi's
   command line. `hwe theme pick` and `hwe wall pick` answer with the chosen row's number, so a
   label never has to round-trip.

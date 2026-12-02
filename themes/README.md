@@ -135,13 +135,9 @@ Every parameter has a default — you can omit all of `[params]`, and the theme 
 
 > `opacity_unfocused` is derived from `opacity` automatically — no need to set it.
 
-**The border and the veil come from the fog, not from a list of colours.** Every window gets a
-neutral border of `fg_dim` that dissolves downward (no frame), and the windows you are not in
-sink into the fog. Where the fog is dark — `bg_dark` nearer black than white, ten of the twelve
-shipped themes — that is Hyprland's dim. A light fog cannot be dimmed into, so there an inactive
-window turns translucent instead: `inactive_opacity` becomes `active_opacity − 0.24` (never
-below 0.5, overriding the theme's own value) and the window sinks into the light fog the shell
-lays over the wallpaper.
+**The border comes from the fog, not from a list of colours.** Every window gets a neutral
+border of `fg_dim` that dissolves downward (no frame). Windows you are not in are not dimmed:
+they keep `inactive_opacity`, so a terminal beside the one you type in stays legible.
 
 ## Typography `[font]`
 
@@ -187,8 +183,8 @@ the neutrality) and the soft, warm **`linen`** (low peak brightness, for a light
 dark room). Kvantum selects `KvArc` for light schemes and `KvArcDark` for dark ones, with the
 other installed Arc base as fallback. An explicit `HWE_KVANTUM_BASE` always wins.
 
-Separately from `scheme`, the fog follows `bg_dark`: on `linen` and `paper` it is light, so
-inactive windows turn translucent instead of being dimmed (see `[params]`). SDDM and hyprlock
+Separately from `scheme`, the fog follows `bg_dark`: on `linen` and `paper` it is light, and
+the shell lays it over the whole wallpaper. SDDM and hyprlock
 lay an even fog of `bg_dark` over the picture, as dense as each theme needs for every word to
 keep 4.5:1 over black, white and grey pictures.
 

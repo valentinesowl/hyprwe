@@ -46,9 +46,8 @@ needs for 4.5:1 contrast.
   same key pressed again closes it.
 - **Modes and long work** — while `SUPER+S` holds the number keys, they are spelled out at the
   line's centre; `hwe update` fills a stretch of the line as it goes.
-- **Windows** — a neutral border that dissolves downward, a veil over the windows you are not
-  in (black dim on a dark fog; on `linen` and `paper` they turn translucent instead), and
-  workspaces that dissolve sideways.
+- **Windows** — a neutral border that dissolves downward and workspaces that dissolve
+  sideways. Windows you are not in are not dimmed, so the terminal beside yours stays legible.
 
 ```bash
 hwe shell status              # running / stopped

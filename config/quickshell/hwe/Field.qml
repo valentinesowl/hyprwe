@@ -82,9 +82,8 @@ PanelWindow {
     function rgba(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
 
     // ───────────────────────────── wallpaper
-    // A light fog (linen, paper) lies over the whole picture, under the windows too: an
-    // inactive window (made more translucent, shell.qml) sinks into it — the light veil
-    // Hyprland's black dim cannot give. One layer, so the band and gap blur take the
+    // A light fog (linen, paper) lies over the whole picture, under the windows too, so
+    // a translucent window shows the fogged picture, not the bare one. One layer, so the band and gap blur take the
     // fogged picture as their source (no bare picture in the gaps).
     Item {
         id: wall

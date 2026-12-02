@@ -57,7 +57,7 @@ hyprctl reload                     # SUPER+SHIFT+R
 | `environment.lua` | переменные окружения сессии |
 | `monitors.lua` | fallback-правило выходов (**твои** — в `~/.config/hwe/hypr.lua`) |
 | `appearance.lua` | general / decoration / blur / кривые / анимации |
-| `theme.lua` | **генерируется** — рамка и вуаль тумана, геометрия, прозрачность, анимации |
+| `theme.lua` | **генерируется** — рамка тумана, геометрия, прозрачность, анимации |
 | `input.lua` | клавиатура (us/ru), тачпад, жесты |
 | `keybindings.lua` | бинды с описаниями |
 | `windowrules.lua` | правила окон |

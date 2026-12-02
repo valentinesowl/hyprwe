@@ -8,7 +8,7 @@
 // the launcher and every hwe picker (Picker.qml).
 //
 // Started by `hwe shell start` (Hyprland autostart): quickshell -c hwe.
-// The compositor side of the language (veil, border, workspace animation, the keys
+// The compositor side of the language (border, workspace animation, the keys
 // that lead here) lives in config/hypr and the generated theme.lua.
 // UseQApplication (line 1): tray / NetworkManager menus are platform menus and need it.
 import QtQuick

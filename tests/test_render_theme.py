@@ -640,33 +640,25 @@ def test_atomic_write_replaces_the_complete_file(render_theme, tmp_path):
 
 
 # ── The fog language's compositor half and the shell's theme ─────────────
-def test_a_dark_fog_is_hyprlands_dim(render_theme, minimal_theme, templates_dir, tmp_path):
-    minimal_theme["sem"]["bg_dark"] = "#0a0a1a"
-    minimal_theme["params"] = {"opacity": 0.9}
-    ctx = render_theme.build_context(minimal_theme, lenient=False)
-    assert ctx["fog_dark"] is True
-    assert ctx["params"]["inactive_opacity"] == pytest.approx(0.86)
-    lua = (_render(render_theme, minimal_theme, templates_dir, tmp_path) / "hypr" / "theme.lua").read_text()
-    assert "dim_inactive = true" in lua and "dim_strength = 0.42" in lua
-
-
-def test_a_light_fog_veils_by_translucency(render_theme, minimal_theme, templates_dir, tmp_path):
-    """Black dim on a light fog would darken, not veil: the inactive window grows
-    translucent instead — even over a theme's own pinned inactive_opacity."""
-    minimal_theme["sem"]["bg_dark"] = "#cdc7b6"
+@pytest.mark.parametrize("bg", ["#0a0a1a", "#cdc7b6"])
+def test_inactive_windows_are_never_veiled(render_theme, minimal_theme, templates_dir, tmp_path, bg):
+    """Side by side, the terminal you are not in stays legible: no dim on any fog,
+    and the theme's own inactive_opacity is kept, dark fog or light."""
+    minimal_theme["sem"]["bg_dark"] = bg
     minimal_theme["params"] = {"opacity": 0.94, "inactive_opacity": 0.9}
     ctx = render_theme.build_context(minimal_theme, lenient=False)
-    assert ctx["fog_dark"] is False
-    assert ctx["params"]["inactive_opacity"] == pytest.approx(0.70)
+    assert ctx["params"]["inactive_opacity"] == pytest.approx(0.9)
     lua = (_render(render_theme, minimal_theme, templates_dir, tmp_path) / "hypr" / "theme.lua").read_text()
-    assert "dim_inactive = false" in lua
-    assert 'opacity = "0.94 0.7 1.0"' in lua
+    assert "dim_inactive = false" in lua and "dim_strength" not in lua
+    assert 'opacity = "0.94 0.9 1.0"' in lua
 
 
-def test_the_light_veil_never_fades_a_window_below_half(render_theme, minimal_theme):
-    minimal_theme["sem"]["bg_dark"] = "#ffffff"
-    minimal_theme["params"] = {"opacity": 0.6}
-    assert render_theme.build_context(minimal_theme, lenient=False)["params"]["inactive_opacity"] == 0.5
+def test_every_shipped_theme_leaves_inactive_windows_undimmed(render_theme, repo):
+    for toml in sorted((repo / "themes").glob("*/theme.toml")):
+        theme = render_theme.load_theme(toml)
+        ctx = render_theme.build_context(theme, lenient=False)
+        gap = float(ctx["params"]["active_opacity"]) - float(ctx["params"]["inactive_opacity"])
+        assert gap <= 0.04 + 1e-9, toml
 
 
 @pytest.mark.parametrize(("bg", "dark"), [("#050505", True), ("#123456", True),

@@ -61,7 +61,7 @@ The entry point is `config/hypr/hyprland.lua`, which requires each module separa
 | `environment.lua` | session environment variables |
 | `monitors.lua` | the fallback output rule (**yours** go in `~/.config/hwe/hypr.lua`) |
 | `appearance.lua` | general / decoration / blur / curves / animations |
-| `theme.lua` | **generated** — the fog's border and veil, geometry, opacity, animations |
+| `theme.lua` | **generated** — the fog's border, geometry, opacity, animations |
 | `input.lua` | keyboard (us/ru), touchpad, gestures |
 | `keybindings.lua` | described keybinds |
 | `windowrules.lua` | window rules |

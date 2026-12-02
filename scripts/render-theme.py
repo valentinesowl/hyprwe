@@ -452,13 +452,10 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
     scripts_dir = str(Path(__file__).resolve().parent)
     # The access screens' even fog (hyprlock alpha hex; SDDM opacity): see lock_fog().
     fog = lock_fog(sem)
-    # The veil over inactive windows (theme.lua): a dark fog is Hyprland's black dim;
-    # a light one cannot be dimmed into, so there the inactive window grows more
-    # translucent instead and sinks into the light fog the shell lays under it —
-    # this overrides a theme's own inactive_opacity, which would cancel the veil.
+    # Whether the fog is dark (the shell's theme.json: a light fog is laid over the
+    # whole picture). Inactive windows are never veiled — they keep the theme's own
+    # inactive_opacity, so a terminal you are not in stays legible.
     dark = fog_is_dark(sem.get("bg_dark", UGLY))
-    if not dark:
-        params["inactive_opacity"] = round(max(0.5, float(params["active_opacity"]) - 0.24), 4)
 
     # [palette] is the theme's private workbench and no template reads it, so it
     # is deliberately NOT put in the render context: injecting a free-form,
