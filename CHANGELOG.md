@@ -9,6 +9,21 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+### Added
+
+- **A new wallpaper fades in.** `hwe wall` and a theme switch no longer cut the picture:
+  the old one fades out to the fog's ground and the new one fades in once it has loaded —
+  so does the first picture of a session.
+
+### Fixed
+
+- **The wallpaper is sharp again.** The band's fog and the mist in the gaps laid a blurred
+  copy of the picture over the whole screen (their soft masks let everything through);
+  they now stay in the band and around the focused window.
+- **The workspace pillars hold on a light wallpaper.** The fog now condenses under each
+  pillar as it does under the words on the right, instead of leaving them on the bare
+  picture.
+
 ### Changed
 
 - **Neon is set in Monaspace Neon** instead of 0xProto, whose slab-like ends tire the eye

@@ -57,7 +57,27 @@ PanelWindow {
     readonly property string wallPath: Quickshell.env("HOME") + "/.config/hypr/assets/current.wall"
     // resolved target of the symlink: a new path = a new wallpaper (theme switch, hwe wall)
     property string wallReal: ""
-    readonly property string wallShown: wallReal
+    // the picture on screen. A new one is never cut in: the old fades out to the fog's
+    // ground (wallOp → 0), the source is swapped there, and the new one fades in once it
+    // has loaded (onStatusChanged below) — also the first picture of a session
+    property string wallShown: ""
+    property real wallOp: 0
+    Behavior on wallOp {
+        NumberAnimation {
+            duration: field.wallShown === field.wallReal ? 700 : 400
+            easing.type: Easing.InOutQuad
+        }
+    }
+    onWallRealChanged: {
+        if (!wallReal || wallReal === wallShown) return
+        if (!wallShown || wallOp === 0) wallShown = wallReal   // nothing on screen to fade out
+        else wallOp = 0                                        // out first; swapped at the bottom
+    }
+    onWallOpChanged: if (wallOp === 0 && wallReal && wallReal !== wallShown) wallShown = wallReal
+    function wallLoaded(status) {
+        // Error too: the ground comes back rather than staying dark
+        if (status === Image.Ready || status === Image.Error) wallOp = 1
+    }
     readonly property bool wallMoves: /\.gif$/i.test(wallShown)
     onWallShownChanged: if (wallShown) lumProbe.running = true
     // the density map follows the picture actually shown (§6)
@@ -89,23 +109,30 @@ PanelWindow {
         id: wall
         anchors.fill: parent
         layer.enabled: true
+        // the ground a picture fades out to and in from: the layer stays opaque, so
+        // the band blur and the mist fade with the picture instead of turning hollow
+        Rectangle { anchors.fill: parent; color: field.theme.bgDark }
         Image {
             anchors.fill: parent
             visible: !field.wallMoves
+            opacity: field.wallOp
             source: field.wallShown && !field.wallMoves ? "file://" + field.wallShown : ""
             fillMode: Image.PreserveAspectCrop
             cache: false
             smooth: true
+            onStatusChanged: if (source != "") field.wallLoaded(status)
         }
         // an animated wallpaper (mono's GIF) keeps moving under the fog
         AnimatedImage {
             anchors.fill: parent
             visible: field.wallMoves
+            opacity: field.wallOp
             source: field.wallShown && field.wallMoves ? "file://" + field.wallShown : ""
             playing: visible
             fillMode: Image.PreserveAspectCrop
             cache: false
             smooth: true
+            onStatusChanged: if (source != "") field.wallLoaded(status)
         }
         Rectangle {
             anchors.fill: parent
@@ -136,7 +163,7 @@ PanelWindow {
         autoPaddingEnabled: false
         blurEnabled: true; blur: 1.0; blurMax: 32
         maskEnabled: true; maskSource: bandMask
-        maskThresholdMin: 0.0; maskSpreadAtMin: 1.0
+        maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
     }
     Rectangle {
         width: parent.width; height: 34
@@ -294,7 +321,7 @@ PanelWindow {
         layer.enabled: true
         layer.effect: MultiEffect {
             maskEnabled: true; maskSource: belowBand
-            maskThresholdMin: 0.0; maskSpreadAtMin: 1.0
+            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
         }
 
         // blur 9px in the gaps
@@ -304,7 +331,7 @@ PanelWindow {
             autoPaddingEnabled: false
             blurEnabled: true; blur: 1.0; blurMax: 20
             maskEnabled: true; maskSource: ringMask
-            maskThresholdMin: 0.0; maskSpreadAtMin: 1.0
+            maskThresholdMin: 0.5; maskSpreadAtMin: 1.0
         }
         // veil of fog colour, strength from the wallpaper's luminance
         Repeater {
@@ -396,46 +423,81 @@ PanelWindow {
             return m;
         }
         readonly property int wsCount: Math.max(5, ...Object.keys(wsById).map(Number))
-        Row {
-            x: 22; y: 6; height: 18; spacing: 9
-            Repeater {
-                model: band.wsCount
-                Rectangle {
-                    id: p
-                    required property int index
-                    readonly property var ws: band.wsById[index + 1] ?? null
-                    readonly property int n: ws ? ws.toplevels.values.length : 0
-                    readonly property bool on: Hyprland.focusedWorkspace?.id === index + 1
-                    // urgent: smoulders (a slow pulse) once the light has landed on it
-                    readonly property bool urg: ws && !on ? ws.urgent && field.urgeFlying !== index + 1 : false
-                    property real ember: 1
-                    SequentialAnimation on ember {
-                        running: p.urg; loops: Animation.Infinite
-                        NumberAnimation { to: 0.45; duration: 1200; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1.0; duration: 1200; easing.type: Easing.InOutSine }
+        // the fog condenses under each pillar as under each word on the right (Cond, as
+        // dense as for text): on a light picture they would vanish otherwise. One soft
+        // spot per pillar, as tall as it — neighbours run together and wrap the row
+        // instead of boxing it. A row of its own beneath the pillars: the focused pillar
+        // is a layer (its glow), which would clip a spot drawn inside it.
+        Item {
+            x: 22; y: 6; height: 18
+            width: pillarRow.width
+            Row {
+                spacing: 9
+                Repeater {
+                    model: band.wsCount
+                    Item {
+                        id: q
+                        required property int index
+                        readonly property Item pillar: pillarRep.count > index ? pillarRep.itemAt(index) : null
+                        width: 2; height: 18
+                        Item {
+                            // the stroke itself: a core as thin as the pillar, so the
+                            // fog thins between pillars instead of filling the row
+                            width: 2
+                            height: q.pillar ? q.pillar.height : 3
+                            y: 18 - height
+                            // neighbours overlap and their fog adds up, and a bright
+                            // picture asks for more than 1 (4.5:1 is out of reach there):
+                            // capped, then lighter, so the row reads like the words on
+                            // the right rather than a dark plate
+                            Cond { id: spot; kind: "txt"; radius: 1; strength: Math.min(spot.local, 1) * 0.6 }
+                        }
                     }
-                    width: 2
-                    height: (n ? Math.min(17, 6 + 3 * n) : 3) + (on ? 3 : 0)
-                    y: 18 - height
-                    color: on ? field.theme.accent : urg ? field.theme.urgent : field.theme.fgBright
-                    opacity: on ? 1 : urg ? ember : n ? 0.55 : 0.35
-                    Behavior on height { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
-                    Behavior on color { ColorAnimation { duration: 500 } }
-                    Behavior on opacity { enabled: !p.urg; NumberAnimation { duration: 500 } }
-                    layer.enabled: on
-                    layer.effect: MultiEffect {
-                        shadowEnabled: true; shadowColor: field.theme.accent
-                        shadowBlur: 0.6; shadowOpacity: 0.8; blurMax: 16
-                        shadowHorizontalOffset: 0; shadowVerticalOffset: 0
-                    }
-                    // click → go there. The stroke is 2px: the hit area is the pillar's
-                    // whole slot (row step) over the full band height.
-                    MouseArea {
-                        x: -4; width: 11
-                        y: -(6 + p.y); height: field.bandH
-                        cursorShape: p.on ? Qt.ArrowCursor : Qt.PointingHandCursor
-                        onClicked: if (!p.on) Quickshell.execDetached(["hyprctl", "dispatch",
-                            `hl.dsp.focus({ workspace = "${p.index + 1}" })`])
+                }
+            }
+            Row {
+                id: pillarRow
+                height: 18; spacing: 9
+                Repeater {
+                    id: pillarRep
+                    model: band.wsCount
+                    Rectangle {
+                        id: p
+                        required property int index
+                        readonly property var ws: band.wsById[index + 1] ?? null
+                        readonly property int n: ws ? ws.toplevels.values.length : 0
+                        readonly property bool on: Hyprland.focusedWorkspace?.id === index + 1
+                        // urgent: smoulders (a slow pulse) once the light has landed on it
+                        readonly property bool urg: ws && !on ? ws.urgent && field.urgeFlying !== index + 1 : false
+                        property real ember: 1
+                        SequentialAnimation on ember {
+                            running: p.urg; loops: Animation.Infinite
+                            NumberAnimation { to: 0.45; duration: 1200; easing.type: Easing.InOutSine }
+                            NumberAnimation { to: 1.0; duration: 1200; easing.type: Easing.InOutSine }
+                        }
+                        width: 2
+                        height: (n ? Math.min(17, 6 + 3 * n) : 3) + (on ? 3 : 0)
+                        y: 18 - height
+                        color: on ? field.theme.accent : urg ? field.theme.urgent : field.theme.fgBright
+                        opacity: on ? 1 : urg ? ember : n ? 0.55 : 0.35
+                        Behavior on height { NumberAnimation { duration: 700; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: 500 } }
+                        Behavior on opacity { enabled: !p.urg; NumberAnimation { duration: 500 } }
+                        layer.enabled: on
+                        layer.effect: MultiEffect {
+                            shadowEnabled: true; shadowColor: field.theme.accent
+                            shadowBlur: 0.6; shadowOpacity: 0.8; blurMax: 16
+                            shadowHorizontalOffset: 0; shadowVerticalOffset: 0
+                        }
+                        // click → go there. The stroke is 2px: the hit area is the pillar's
+                        // whole slot (row step) over the full band height.
+                        MouseArea {
+                            x: -4; width: 11
+                            y: -(6 + p.y); height: field.bandH
+                            cursorShape: p.on ? Qt.ArrowCursor : Qt.PointingHandCursor
+                            onClicked: if (!p.on) Quickshell.execDetached(["hyprctl", "dispatch",
+                                `hl.dsp.focus({ workspace = "${p.index + 1}" })`])
+                        }
                     }
                 }
             }
