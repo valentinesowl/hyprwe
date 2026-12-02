@@ -143,15 +143,16 @@ skel-sums:
 gallery:
     montage themes/*/preview.png -tile 4x -geometry 480x480+28+28 \
         -background '#0d0d12' -depth 8 assets/themes.png
-    # Branded 2:1 card for GitHub's social preview (it crops anything else; ≤1MB)
-    magick -size 1280x640 xc:'#0d0d12' \
-        \( assets/hero.png -resize '720x405^' -gravity center -extent 720x405 -bordercolor '#8a5cf5' -border 2 \) \
+    # Branded 2:1 card for GitHub's social preview (it crops anything else; ≤1MB),
+    # in the colours of the theme the hero shot is in (Void: bg_normal, accent, fg_*)
+    magick -size 1280x640 xc:'#0a0a10' \
+        \( assets/hero.png -resize '720x405^' -gravity center -extent 720x405 -bordercolor '#00ffd2' -border 2 \) \
         -gravity northeast -geometry +48+118 -composite \
-        -font "$(fc-match -f '%{file}' 'JetBrains Mono')" -fill '#f4f1ff' -pointsize 86 -gravity northwest -annotate +56+80 'hyprwe' \
-        -font "$(fc-match -f '%{file}' 'DejaVu Sans')" -fill '#c9c4d4' -pointsize 34 -annotate +60+194 'Hyprland Workstation' \
+        -font "$(fc-match -f '%{file}' 'JetBrains Mono')" -fill '#d0d0e8' -pointsize 86 -gravity northwest -annotate +56+80 'hyprwe' \
+        -font "$(fc-match -f '%{file}' 'DejaVu Sans')" -fill '#9a9ab8' -pointsize 34 -annotate +60+194 'Hyprland Workstation' \
         -annotate +60+240 'Environment' \
-        -fill '#9c96aa' -pointsize 25 -annotate +60+334 'A complete Wayland desktop' \
+        -fill '#7d7da7' -pointsize 25 -annotate +60+334 'A complete Wayland desktop' \
         -annotate +60+372 'for Arch Linux & Ubuntu' \
-        -font "$(fc-match -f '%{file}' 'JetBrains Mono')" -fill '#b89cff' -pointsize 20 -annotate +60+458 '12 themes • Lua config • Dev VM' \
-        -fill '#9c96aa' -pointsize 18 -annotate +60+558 'github.com/valentinesowl/hyprwe' \
+        -font "$(fc-match -f '%{file}' 'JetBrains Mono')" -fill '#00ffd2' -pointsize 20 -annotate +60+458 '12 themes • Lua config • Dev VM' \
+        -fill '#7d7da7' -pointsize 18 -annotate +60+558 'github.com/valentinesowl/hyprwe' \
         -strip -depth 8 assets/social-preview.png

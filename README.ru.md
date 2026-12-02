@@ -17,14 +17,8 @@
 [Установка](#установка) · [Попробовать в VM](#попробовать-в-vm) · [Документация](#документация)
 
 <p align="center">
-  <img src="assets/hero.png" alt="Рабочий стол hyprwe: пикер тем, терминал, файловый менеджер и браузер в одной палитре" width="100%">
+  <img src="assets/hero.png" alt="hyprwe в теме Void: полоса тумана с выбором темы на её линии, под ней htop, терминал, файловый менеджер и браузер в одной палитре" width="100%">
 </p>
-
-## Демо
-
-<video src="https://github.com/user-attachments/assets/647d22e4-23b5-49fe-a956-6011b5689933" controls muted playsinline poster="assets/demo-preview.png" width="100%"></video>
-
-[Открыть или скачать демо (1:47)](https://github.com/valentinesowl/hyprwe/releases/download/v2.2.0/rec_2026-11-16_16-59-05.mp4)
 
 ## Почему hyprwe
 
