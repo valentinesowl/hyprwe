@@ -39,14 +39,21 @@ hl.window_rule({
 })
 
 {% if params.anim %}
-hl.animation({ leaf = "windows", enabled = true, speed = {{ params.anim.windows | lua }}, bezier = "wind", style = "slide" })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = {{ params.anim.windowsIn | lua }}, bezier = "overshot", style = "slide" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = {{ params.anim.windowsOut | lua }}, bezier = "smoothOut", style = "slide" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = {{ params.anim.windowsMove | lua }}, bezier = "wind", style = "slide" })
+-- The fog's curve: a soft start and a long settle. Moves start at once (fogMove), so
+-- a window making room is already out of the way while a new one is still fading in.
+hl.curve("fog", { type = "bezier", points = { { 0.45, 0 }, { 0.2, 1 } } })
+hl.curve("fogMove", { type = "bezier", points = { { 0.2, 0.8 }, { 0.2, 1 } } })
+-- A window condenses out of the fog (fades in, grows from 97%) and dissolves back into
+-- it (fades out, shrinks to 98%); its neighbours make room without overshoot.
+hl.animation({ leaf = "windows", enabled = true, speed = {{ params.anim.windows | lua }}, bezier = "fog", style = "popin 97%" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = {{ params.anim.windowsIn | lua }}, bezier = "fog", style = "popin 97%" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = {{ params.anim.windowsIn | lua }}, bezier = "fog" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = {{ params.anim.windowsOut | lua }}, bezier = "fog", style = "popin 98%" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = {{ params.anim.windowsOut | lua }}, bezier = "fog" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = {{ params.anim.windowsMove | lua }}, bezier = "fogMove", style = "slide" })
 hl.animation({ leaf = "border", enabled = true, speed = {{ params.anim.border | lua }}, bezier = "default" })
 hl.animation({ leaf = "fade", enabled = true, speed = {{ params.anim.fade | lua }}, bezier = "smoothIn" })
 -- A workspace switch dissolves sideways. The shell's front of fog (WsFront.qml) runs
 -- the same 800ms on the same curve, so this one is fixed, not scaled by anim_speed.
-hl.curve("fog", { type = "bezier", points = { { 0.45, 0 }, { 0.2, 1 } } })
 hl.animation({ leaf = "workspaces", enabled = true, speed = 8, bezier = "fog", style = "slidefade 12%" })
 {% endif %}

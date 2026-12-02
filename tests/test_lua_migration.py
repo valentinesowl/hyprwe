@@ -53,9 +53,9 @@ def test_live_ipc_uses_only_lua_dispatchers(repo):
 def test_animations_use_the_0_57_bezier_key(repo):
     static = (repo / "config/hypr/appearance.lua").read_text()
     template = (repo / "templates/hypr/theme.lua.j2").read_text()
-    for text in (static, template):
+    for text, curve in ((static, "wind"), (template, "fog")):
         assert ", curve =" not in text
-        assert 'bezier = "wind"' in text
+        assert f'bezier = "{curve}"' in text
         assert 'bezier = "default"' in text
 
 

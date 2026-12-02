@@ -433,17 +433,19 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
     params["is_light"] = params["scheme"] == "light"
     params["prefer_dark"] = 0 if params["is_light"] else 1
 
-    # Window-animation durations (deciseconds), scaled by anim_speed. The base
-    # values mirror the historic appearance.conf set; anim_speed is a "faster"
-    # knob (higher = shorter = snappier), and 0 turns animations off entirely
-    # (params.anim = None → the template disables the animation group). Clamped to >= 1ds
-    # because Hyprland rejects a zero-duration animation.
+    # Window-animation durations (deciseconds, one decimal kept), scaled by anim_speed.
+    # The fog's timing, tuned live: a window condenses in 550ms and dissolves in 380ms;
+    # its neighbours make room in 350ms — faster than it appears, or the new window
+    # lands on the old one. anim_speed is a "faster" knob (higher = shorter =
+    # snappier), and 0 turns animations off entirely (params.anim = None → the
+    # template disables the animation group). Clamped to >= 1ds because Hyprland
+    # rejects a zero-duration animation.
     # (Workspaces are not scaled: their 800ms belong to the shell's front of fog.)
-    _anim_base = {"windows": 5, "windowsIn": 5, "windowsOut": 4,
-                  "windowsMove": 4, "border": 8, "fade": 6}
+    _anim_base = {"windows": 5.5, "windowsIn": 5.5, "windowsOut": 3.8,
+                  "windowsMove": 3.5, "border": 8, "fade": 6}
     _speed = float(params["anim_speed"])
     params["anim"] = (
-        {name: max(1, round(base / _speed)) for name, base in _anim_base.items()}
+        {name: max(1, round(base / _speed, 1)) for name, base in _anim_base.items()}
         if _speed > 0 else None
     )
 

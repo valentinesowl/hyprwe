@@ -460,7 +460,28 @@ def test_a_light_scheme_swaps_kitty_ansi_black(render_theme, minimal_theme, temp
 # anim_speed — the motion knob.
 def test_anim_speed_defaults_to_the_base_durations(render_theme, minimal_theme):
     p = render_theme.build_context(minimal_theme, lenient=False)["params"]
-    assert p["anim_speed"] == 1.0 and p["anim"]["windows"] == 5 and p["anim"]["fade"] == 6
+    assert p["anim_speed"] == 1.0 and p["anim"]["windowsIn"] == 5.5 and p["anim"]["fade"] == 6
+    assert p["anim"]["windowsOut"] == 3.8 and p["anim"]["windowsMove"] == 3.5
+
+
+@pytest.mark.parametrize("speed", [0.5, 1.0, 1.7, 3])
+def test_neighbours_make_room_before_a_new_window_appears(render_theme, minimal_theme, speed):
+    """A re-tile slower than the new window's fade-in lands it on the old one."""
+    minimal_theme["params"]["anim_speed"] = speed
+    anim = render_theme.build_context(minimal_theme, lenient=False)["params"]["anim"]
+    assert anim["windowsMove"] < anim["windowsIn"]
+
+
+def test_windows_condense_and_dissolve_in_the_fog(render_theme, minimal_theme, templates_dir, tmp_path):
+    lua = (_render(render_theme, minimal_theme, templates_dir, tmp_path) / "hypr" / "theme.lua").read_text()
+    assert 'leaf = "windowsIn", enabled = true, speed = 5.5, bezier = "fog", style = "popin 97%"' in lua
+    assert 'leaf = "fadeIn", enabled = true, speed = 5.5, bezier = "fog"' in lua
+    assert 'leaf = "windowsOut", enabled = true, speed = 3.8, bezier = "fog", style = "popin 98%"' in lua
+    assert 'leaf = "windowsMove", enabled = true, speed = 3.5, bezier = "fogMove", style = "slide"' in lua
+    assert "overshot" not in lua
+    # every curve is declared before an animation names it
+    assert lua.index('hl.curve("fogMove"') < lua.index('bezier = "fogMove"')
+    assert lua.index('hl.curve("fog"') < lua.index('bezier = "fog"')
 
 
 def test_anim_speed_scales_durations_shorter(render_theme, minimal_theme):
@@ -593,7 +614,7 @@ def test_hyprland_theme_is_a_single_lua_module(render_theme, minimal_theme, temp
     assert "borderangle" not in lua
     assert "hl.window_rule({" in lua
     assert 'opacity = "0.94 0.9 1.0"' in lua
-    assert 'bezier = "wind"' in lua
+    assert 'bezier = "fog"' in lua
     assert ", curve =" not in lua
     assert not (out / "hypr" / "colors.conf").exists()
     assert not (out / "hypr" / "theme.conf").exists()

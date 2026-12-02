@@ -11,6 +11,11 @@ the three sources cannot drift apart.
 
 ### Added
 
+- **Windows condense out of the fog and dissolve back into it.** A new window fades in
+  while it grows from 97% (550ms), a closing one fades out to 98% (380ms), and the
+  neighbours make room at once, without overshoot (350ms), so a new window never lands on
+  the one it joins. All on the fog's curves; `anim_speed` still scales them.
+
 - **A new wallpaper fades in.** `hwe wall` and a theme switch no longer cut the picture:
   the old one fades out to the fog's ground and the new one fades in once it has loaded —
   so does the first picture of a session.
