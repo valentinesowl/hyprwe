@@ -9,6 +9,12 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+### Changed
+
+- **Neon is set in Monaspace Neon** instead of 0xProto, whose slab-like ends tire the eye
+  over a working day. `ttf-0xproto-nerd` is no longer installed; an existing install keeps
+  the package until you remove it.
+
 ## [3.0.0] — 2026-12-02
 
 ### Added

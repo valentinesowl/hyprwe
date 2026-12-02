@@ -56,7 +56,7 @@ blur_size     = 6
 # Templates read these ONLY (never hardcode a font); omit any line to inherit
 # the renderer default. Sizes are pt; terminal accepts decimals.
 [font]
-family    = "0xProto Nerd Font"
+family    = "MonaspiceNe Nerd Font"
 icon_family     = "Symbols Nerd Font Mono"   # the shell's and prompt's glyphs
 fallback_family = "JetBrains Mono"           # used where `family` is not installed
 ui_family = "Sans"   # GTK/UI apps (size from `gtk`)
