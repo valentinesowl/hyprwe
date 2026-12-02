@@ -9,9 +9,11 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+## [3.0.0] — 2026-12-02
+
 ### Added
 
-- **hyprwe draws its own desktop: one shell, in the fog language.** A Quickshell config
+- **BREAKING: hyprwe draws its own desktop: one shell, in the fog language.** A Quickshell config
   (`config/quickshell/hwe`, started by `hwe shell start`) replaces Waybar, Mako, SwayOSD and
   Rofi. A thin line of fog runs along the top of each screen with the workspaces, the tray,
   network, sound, brightness, the night light, pending updates, the battery, the keyboard
@@ -39,7 +41,6 @@ the three sources cannot drift apart.
   `mako` and `rofi` links and the files hwe generated behind them, installs Quickshell and
   starts the shell, which stops the programs it replaced — no new login needed. The
   packages stay installed — removing software is yours to decide.
-
 - **The lock screen and the login greeter are one calm screen.** The 94% slab and the
   framed fields are gone: the picture is softened and evenly fogged, the time and date sit
   above, the password is typed on a hairline that dissolves at both ends, and acts
@@ -51,10 +52,11 @@ the three sources cannot drift apart.
 
 ### Removed
 
-- **Waybar, Mako, SwayOSD and Rofi**, with their configs, templates, `scripts/wbstat.py`,
-  `wbupdates.py`, `wbmerge.py` and the personal `waybar.jsonc` layer: the shell has no widget
-  composition to merge. The CPU, memory and temperature glyphs are not carried over.
-- **Theme keys for the replaced surfaces** — `bar_*`, `border_gradient`, `border_angle`,
+- **BREAKING: Waybar, Mako, SwayOSD and Rofi**, with their configs, templates,
+  `scripts/wbstat.py`, `wbupdates.py`, `wbmerge.py` and the personal `waybar.jsonc` layer:
+  the shell has no widget composition to merge, and an existing `~/.config/hwe/waybar.jsonc`
+  is no longer read. The CPU, memory and temperature glyphs are not carried over.
+- **BREAKING: theme keys for the replaced surfaces** — `bar_*`, `border_gradient`, `border_angle`,
   `border_animate`, `border_inactive`, `[font]` `bar`/`launcher`/`notify` and the `[ui]`
   table. Older themes still load; these keys are ignored without a warning.
 - **The bottom Control Shelf is gone.** `hwe control`, its `SUPER+SHIFT+Up` binding and the
@@ -71,7 +73,10 @@ the three sources cannot drift apart.
 ### Known limits
 
 - Ubuntu's archive does not package Quickshell, so hyprwe on Ubuntu comes up without the
-  desktop shell until it does; the installer and `hwe doctor` say so.
+  desktop shell until it does: no band, no launcher and no hwe pickers (`hwe center`,
+  `hwe power`, theme and wallpaper pick); a fresh install has no notification daemon either.
+  The installer and `hwe doctor` say so.
+- Verified on Arch with one monitor; several monitors are not yet verified.
 - Reduced motion (`local reduced_motion = true`) calms Hyprland's animations but not yet the
   shell's own motion.
 
@@ -810,7 +815,8 @@ to it only ship in 2.0.0.
   that environment's uninstaller. If the login screen looks foreign after
   `hwe theme sddm`, look at what is in that directory.
 
-[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.0.0
 [2.2.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v2.2.0
 [2.1.1]: https://github.com/valentinesowl/hyprwe/releases/tag/v2.1.1
 [2.1.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v2.1.0

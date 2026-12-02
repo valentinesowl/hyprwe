@@ -6,7 +6,7 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org)
 [![Ubuntu](https://img.shields.io/badge/Ubuntu_27.04_experimental-E95420?logo=ubuntu&logoColor=white)](https://ubuntu.com)
 [![Hyprland](https://img.shields.io/badge/Hyprland-58E1FF?logo=hyprland&logoColor=black)](https://hyprland.org)
-[![Release](https://img.shields.io/badge/release-v2.2.0-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v3.0.0-blue)](../../releases/latest)
 [![CI](https://github.com/valentinesowl/hyprwe/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
 **A Hyprland workstation you can rehearse, reproduce, and safely update.**
@@ -124,11 +124,12 @@ Machine-specific settings live in `~/.config/hwe/`, outside the checkout. Custom
 
 ## Status
 
-`v2.2.0` is the current release. Arch with Hyprland 0.57.2 is the verified reference target;
-Ubuntu 27.04 remains experimental and has not passed the full release VM matrix.
+`v3.0.0` is the current release. Arch with Hyprland 0.57.2 is the verified reference target;
+Ubuntu 27.04 remains experimental and has not passed the full release VM matrix — and until
+Ubuntu packages Quickshell, it runs without the desktop shell.
 
-The full suite currently covers **982 Python tests and 321 Bats tests**. Deployment was verified
-end-to-end in VMs and on real hardware.
+The full suite currently covers **824 Python tests and 332 Bats tests**. A fresh install and the
+upgrade from 2.2 were verified end-to-end in a VM, and the release runs on real hardware.
 
 ## License
 
