@@ -22,6 +22,10 @@ the three sources cannot drift apart.
 
 ### Fixed
 
+- `hwe install` refused every system whose language is not English: the Hyprland version
+  was looked up under its English label in pacman's (and apt's) translated output, so it
+  stopped with "Hyprland >= 0.57.0 is required", whether Hyprland was installed or not. A
+  version that cannot be read is now reported as such, not as too old.
 - **The wallpaper is sharp again.** The band's fog and the mist in the gaps laid a blurred
   copy of the picture over the whole screen (their soft masks let everything through);
   they now stay in the band and around the focused window.

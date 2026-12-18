@@ -111,7 +111,7 @@ for p in "${dropped[@]}"; do
     # apt-cache policy, NOT apt-cache show: show is satisfied by a name that has
     # no installation candidate at all, which is how two entries slipped through
     # the map's first pass. Only a candidate means the package is installable.
-    cand="$(apt-cache policy "$p" 2>/dev/null | awk '/Candidate:/ {print $2; exit}')"
+    cand="$(LC_ALL=C apt-cache policy "$p" 2>/dev/null | awk '/Candidate:/ {print $2; exit}')"
     [[ -n "$cand" && "$cand" != "(none)" ]] && appeared+=("$p ($cand)")
 done
 

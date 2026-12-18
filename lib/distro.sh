@@ -64,7 +64,7 @@ _distro_supported() {
         return 0
     fi
     err "unsupported distribution: ${HWE_DISTRO_ID:-${HWE_DISTRO:-unknown}} ${HWE_DISTRO_VERSION_ID:-unknown}"
-    info "HWE 2.0 supports Arch and Ubuntu 27.04 (experimental), both with Hyprland >= 0.57"
+    info "hyprwe supports Arch and Ubuntu 27.04 (experimental), both with Hyprland >= 0.57"
     info "Ubuntu 26.04 and Hyprland 0.53–0.56 need the HWE 1.4.x legacy-conf line"
     return 1
 }

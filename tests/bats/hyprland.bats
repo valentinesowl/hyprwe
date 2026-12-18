@@ -65,6 +65,38 @@ hypr_fn() {
     assert_output "0.57.0"
 }
 
+# The tools translate their field names; a fresh Arch in Russian was refused with
+# "found unknown" although 0.57.2 was in the repository.
+@test "the candidate is read on a system in another language" {
+    local fakebin="$BATS_TEST_TMPDIR/bin"; mkdir -p "$fakebin"
+    cat > "$fakebin/pacman" <<'SH'
+#!/usr/bin/env bash
+if [[ "${LC_ALL:-}" == C ]]; then echo "Version         : 0.57.2-3"; else echo "Версия               : 0.57.2-3"; fi
+SH
+    cat > "$fakebin/apt-cache" <<'SH'
+#!/usr/bin/env bash
+if [[ "${LC_ALL:-}" == C ]]; then echo "  Candidate: 0.57.2-1"; else echo "  Кандидат:   0.57.2-1"; fi
+SH
+    chmod +x "$fakebin/pacman" "$fakebin/apt-cache"
+    local distro
+    for distro in arch debian; do
+        PATH="$fakebin:$PATH" LC_ALL= LANG=ru_RU.UTF-8 HWE_DISTRO=$distro run hypr_fn _hypr_require_candidate
+        assert_success
+        assert_output --partial "0.57.2"
+    done
+}
+
+@test "an unreadable candidate is not reported as an old version" {
+    local fakebin="$BATS_TEST_TMPDIR/bin"; mkdir -p "$fakebin"
+    printf '#!/usr/bin/env bash\nexit 1\n' > "$fakebin/pacman"
+    chmod +x "$fakebin/pacman"
+    PATH="$fakebin:$PATH" HWE_DISTRO=arch run hypr_fn _hypr_require_candidate
+    assert_failure
+    assert_output --partial "could not find out"
+    assert_output --partial "pacman -Syu"
+    refute_output --partial "legacy-conf"
+}
+
 @test "a missing apt candidate is an error, not a silent pass" {
     local fakebin="$BATS_TEST_TMPDIR/bin"; mkdir -p "$fakebin"
     printf '#!/usr/bin/env bash\nprintf "  Candidate: (none)\\n"\n' > "$fakebin/apt-cache"

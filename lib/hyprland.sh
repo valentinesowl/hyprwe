@@ -76,16 +76,18 @@ _hypr_verify_config() {
     return 1
 }
 
+# LC_ALL=C: both tools translate their field names ("Версия", "Кандидат"), and a label
+# that is not found reads as "no such package".
 _hypr_candidate_version() {
     local output=""
     case "$(_distro_family)" in
         pacman)
             command -v pacman >/dev/null 2>&1 || return 1
-            output="$(pacman -Si hyprland 2>/dev/null | sed -nE 's/^Version[[:space:]]*:[[:space:]]*//p' | head -n1)"
+            output="$(LC_ALL=C pacman -Si hyprland 2>/dev/null | sed -nE 's/^Version[[:space:]]*:[[:space:]]*//p' | head -n1)"
             ;;
         apt)
             command -v apt-cache >/dev/null 2>&1 || return 1
-            output="$(apt-cache policy hyprland 2>/dev/null | sed -nE 's/^[[:space:]]*Candidate:[[:space:]]*//p' | head -n1)"
+            output="$(LC_ALL=C apt-cache policy hyprland 2>/dev/null | sed -nE 's/^[[:space:]]*Candidate:[[:space:]]*//p' | head -n1)"
             ;;
         *) return 1 ;;
     esac
@@ -95,10 +97,20 @@ _hypr_candidate_version() {
 
 _hypr_version_refuse() {
     local version="${1:-unknown}" source="${2:-installed}"
-    err "Hyprland >= $HWE_HYPR_MIN_VERSION is required by HWE 2.0 (found $version from $source)"
+    err "Hyprland >= $HWE_HYPR_MIN_VERSION is required by this version of hyprwe (found $version from $source)"
     info "Hyprland 0.57 removed .conf support; this checkout installs only hyprland.lua"
     info "use HWE 1.4.x (legacy-conf) for Hyprland 0.53–0.56, or select a supported package source >= 0.57"
     info "HWE will not change the compositor source or version automatically"
+}
+
+# Not knowing the version is not the same as it being too old: say which one it is.
+_hypr_candidate_unknown() {
+    err "could not find out which Hyprland version '$HWE_HYPR_SOURCE' offers (>= $HWE_HYPR_MIN_VERSION is required)"
+    case "$(_distro_family)" in
+        pacman) info "the package database may be missing or stale: run 'sudo pacman -Syu', then re-run"
+                info "check what pacman sees with: pacman -Si hyprland" ;;
+        apt)    info "check what apt sees with: apt-cache policy hyprland" ;;
+    esac
 }
 
 _hypr_require_installed() {
@@ -112,7 +124,7 @@ _hypr_require_installed() {
 _hypr_require_candidate() {
     local version
     version="$(_hypr_candidate_version || true)"
-    [[ -n "$version" ]] || { _hypr_version_refuse unknown "$HWE_HYPR_SOURCE candidate"; return 1; }
+    [[ -n "$version" ]] || { _hypr_candidate_unknown; return 1; }
     _hypr_version_at_least "$version" \
         || { _hypr_version_refuse "$version" "$HWE_HYPR_SOURCE candidate"; return 1; }
     info "Hyprland candidate $version from '$HWE_HYPR_SOURCE' satisfies >= $HWE_HYPR_MIN_VERSION"
