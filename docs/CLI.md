@@ -40,6 +40,8 @@ needs for 4.5:1 contrast.
   centre. `SUPER+Return` answers the one on screen; a right click puts it away. An unanswered
   notification becomes a bead at the line's end — they all accumulate; pointing at a bead shows
   its gist, a click tells it again, and `+N` opens the list of every one.
+  `SUPER+SHIFT+N` is do not disturb: while `QUIET` stands on the band, notifications go
+  straight to beads and only critical ones are told. The same key or a click on it ends it.
 - **Levels** — the volume, microphone and brightness keys surface threads at the right edge.
 - **Choosing** — the launcher (`SUPER+R`, the apps you start most first) and every hwe picker
   write the query on the line, with the choices below; themes and wallpapers are pictures. The

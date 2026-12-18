@@ -16,6 +16,8 @@ PanelWindow {
     required property var theme
     required property var levels
     required property var picker          // its query sits on this line when open here
+    property bool quiet: false            // do not disturb (shell.qml): the QUIET word shows it
+    signal quietOff()                     // a click on that word
     screen: modelData
     readonly property real pickGap: picker && picker.visible && picker.screen === modelData ? picker.gap : 0
 
@@ -520,6 +522,27 @@ PanelWindow {
             id: rightRow
             anchors.right: parent.right; anchors.rightMargin: 22
             height: parent.height; spacing: 16
+            // do not disturb: notices go straight to beads while this word is here;
+            // click: they are told again
+            Text {
+                id: quietWord
+                visible: opacity > 0
+                opacity: field.quiet ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                anchors.verticalCenter: parent.verticalCenter
+                text: "QUIET"
+                color: quietCond.lifted || quietArea.containsMouse ? field.theme.fgWhite : field.theme.fgDim
+                Behavior on color { ColorAnimation { duration: 300 } }
+                font.family: field.theme.family; font.pixelSize: 10; font.letterSpacing: 2
+                Cond { id: quietCond; kind: "dim" }
+                MouseArea {
+                    id: quietArea
+                    anchors.fill: parent; anchors.margins: -5
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: field.quietOff()
+                }
+            }
             Tray { id: trayItem; theme: field.theme; fogMenu: fogMenu }
             Status { id: statusItem; theme: field.theme; fogMenu: fogMenu; levels: field.levels }
             // the keyboard layout, only where there is more than one; click: the next

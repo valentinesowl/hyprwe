@@ -36,6 +36,7 @@ bind("SUPER + ALT + S", hl.dsp.exec_cmd("hwe record region"), "Record a selected
 bind("SUPER + SHIFT + Q", hl.dsp.exit(), "Exit Hyprland session")
 bind("SUPER + SPACE", hl.dsp.exec_cmd("hyprctl switchxkblayout current next"), "Cycle keyboard layout", { locked = true, submap_universal = true })
 bind("SUPER + Return", hl.dsp.exec_cmd(shell .. "fog answer"), "Answer the notification")
+bind("SUPER + SHIFT + N", hl.dsp.exec_cmd(shell .. "fog quiet"), "Do not disturb")
 
 -- Screenshots.
 bind("Print", hl.dsp.exec_cmd("hwe screenshot screen"), "Whole screen to clipboard")

@@ -23,6 +23,9 @@ the three sources cannot drift apart.
 - **The launcher calculates.** A query that starts with `=` is arithmetic: `+ - * / % ^`,
   parentheses, `0x` and `0b`, `pi`. Enter copies the result.
 
+- **Do not disturb** (`SUPER+SHIFT+N`). Notifications go straight to beads and only critical
+  ones are told; `QUIET` stands on the band meanwhile, and a click on it ends it.
+
 ### Fixed
 
 - `hwe install` refused every system whose language is not English: the Hyprland version

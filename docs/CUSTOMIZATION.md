@@ -75,7 +75,7 @@ puts syntax errors on screen, should Hyprland change its grammar.
 ## Main keybindings
 
 `SUPER+T` terminal · `SUPER+N` files · `SUPER+B` browser · `SUPER+R` launcher ·
-`SUPER+Return` answer the notification on screen ·
+`SUPER+Return` answer the notification on screen · `SUPER+SHIFT+N` do not disturb ·
 `SUPER+Q` close · `SUPER+V` floating · `SUPER+F` fullscreen · `SUPER+←↑↓→` focus ·
 `SUPER+SHIFT+←↑↓→` move the window · `SUPER+1..0` workspaces · `SUPER+X` scratchpad ·
 `SUPER+S` then `1..9` save session · `SUPER+S` then `SHIFT+1..9` restore session ·

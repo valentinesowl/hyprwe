@@ -27,7 +27,20 @@ ShellRoot {
     Variants {
         id: fields
         model: Quickshell.screens
-        Field { theme: hweTheme; levels: hweLevels; picker: hwePicker }
+        Field { theme: hweTheme; levels: hweLevels; picker: hwePicker; quiet: root.quiet; onQuietOff: root.setQuiet(false) }
+    }
+
+    // ───────────────────────── do not disturb (SUPER+SHIFT+N, `fog quiet`)
+    // While on, a notice is not told: it goes straight to a bead, as a missed one does.
+    // A critical one still is (a battery about to die is not a disturbance). Kept in
+    // Quickshell's state dir, so a reload or a restart keeps the quiet.
+    property bool quiet: false
+    function setQuiet(on) { quiet = on; quietFile.setText(on ? "1" : "0") }
+    FileView {
+        id: quietFile
+        path: Quickshell.statePath("quiet")
+        printErrors: false
+        onLoaded: root.quiet = text().trim() === "1"
     }
 
     // ───────────────────────── the launcher and every hwe picker
@@ -62,6 +75,8 @@ ShellRoot {
         // long work on the line (`hwe update`): progress <label> <0..100> …; progressdone <text>
         function progress(label: string, pct: int): void { root.fieldNow()?.progress(label, pct) }
         function progressdone(text: string): void { root.fieldNow()?.progressDone(text) }
+        // do not disturb: toggle
+        function quiet(): void { root.setQuiet(!root.quiet) }
     }
 
     // ───────────────────────── notifications: told on the focused screen's line
@@ -97,8 +112,11 @@ ShellRoot {
                 done: (answered) => { if (!nt.tracked) return; if (answered) nt.dismiss(); else nt.expire() },
             };
             nt.closed.connect(() => f.withdraw(it));
-            // carried over from before a shell reload: already told — straight to a bead
-            if (nt.lastGeneration) f.stash(it); else f.post(it);
+            // carried over from before a shell reload: already told — straight to a bead;
+            // so is everything but a critical one while quiet (a transient one just expires)
+            if (root.quiet && !nt.lastGeneration && it.level !== "critical") {
+                if (it.transient) nt.expire(); else f.stash(it);
+            } else if (nt.lastGeneration) f.stash(it); else f.post(it);
         }
     }
 

@@ -71,7 +71,7 @@ hyprctl reload                     # SUPER+SHIFT+R
 ## Основные бинды
 
 `SUPER+T` терминал · `SUPER+N` файлы · `SUPER+B` браузер · `SUPER+R` лаунчер ·
-`SUPER+Return` ответить на показанное уведомление ·
+`SUPER+Return` ответить на показанное уведомление · `SUPER+SHIFT+N` не беспокоить ·
 `SUPER+Q` закрыть · `SUPER+V` плавающее · `SUPER+F` фуллскрин · `SUPER+←↑↓→` фокус ·
 `SUPER+SHIFT+←↑↓→` двигать окно · `SUPER+1..0` воркспейсы · `SUPER+X` scratchpad ·
 `SUPER+S`, затем `1..9` сохранить сессию · `SUPER+S`, затем `SHIFT+1..9` восстановить ·
