@@ -9,6 +9,11 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+### Added
+
+- **yay comes with hyprwe.** `hwe install` sets up the AUR helper on Arch, and `hwe update`
+  offers it on a machine that has none. A paru you already use is kept and used instead.
+
 ## [3.1.0] — 2026-12-18
 
 ### Added

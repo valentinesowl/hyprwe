@@ -283,7 +283,7 @@ doctor_host() {
     if _distro_supported 2>/dev/null; then
         local want=() missing=()
         mapfile -t want < <({ _pkgs_from core.lst; _pkgs_from dev.lst
-                              command -v paru >/dev/null 2>&1 && _aur_wanted; } | _pm_translate
+                              _aur_helper >/dev/null && _aur_wanted; } | _pm_translate
                             _pkgs_user packages.lst)
         if [[ ${#want[@]} -gt 0 ]]; then
             mapfile -t missing < <(_pm_missing "${want[@]}")
@@ -294,6 +294,10 @@ doctor_host() {
             warn "${#missing[@]} listed package(s) missing: ${missing[*]}"
             info "install them with: ${C_BOLD}hwe update${C_RESET}"
             fail=1
+        fi
+        if [[ "$(_distro_family)" == pacman ]] && ! _aur_helper >/dev/null; then
+            warn "no AUR helper (yay) on this machine"
+            info "install it with: ${C_BOLD}hwe update${C_RESET}"
         fi
     else
         info "unknown distribution (${HWE_DISTRO:-?}) — skipping the package check"

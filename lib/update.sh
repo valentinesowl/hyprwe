@@ -222,8 +222,7 @@ _update_apply_theme() {
     theme_apply "$cur"
 }
 
-# Install packages the lists name but the system lacks (core + dev; AUR only if a
-# helper is present). Report-only for what's already there; confirm before acting.
+# Install packages the lists name but the system lacks (core + dev + AUR). Report-only for what's already there; confirm before acting.
 _update_packages() {
     _distro_supported 2>/dev/null || { info "unknown distribution — skipping package sync"; return 0; }
     local want=() missing=()
@@ -245,16 +244,21 @@ _update_packages() {
         fi
     fi
 
-    # AUR: only if a helper exists and aur.lst names anything not yet installed.
-    if command -v paru >/dev/null 2>&1; then
+    # AUR: the helper itself first, then whatever the AUR lists name and lack.
+    if [[ "$(_distro_family)" == pacman ]] && ! _aur_helper >/dev/null; then
+        warn "no AUR helper is installed"
+        if confirm "Install yay now?"; then _bootstrap_aur_helper; else info "skipped"; fi
+    fi
+    local helper
+    if helper="$(_aur_helper)"; then
         local aur=() aur_missing=()
         mapfile -t aur < <(_aur_wanted)
         if [[ ${#aur[@]} -gt 0 ]]; then
             mapfile -t aur_missing < <(_pm_missing "${aur[@]}")
             if [[ ${#aur_missing[@]} -gt 0 ]]; then
                 warn "${#aur_missing[@]} AUR package(s) missing: ${aur_missing[*]}"
-                if confirm "Install missing AUR packages with paru?"; then
-                    run paru -S --needed --noconfirm "${aur_missing[@]}"
+                if confirm "Install missing AUR packages with $helper?"; then
+                    run "$helper" -S --needed --noconfirm "${aur_missing[@]}"
                 fi
             fi
         fi

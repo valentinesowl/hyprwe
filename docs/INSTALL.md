@@ -22,8 +22,8 @@ cd ~/hwe
 What `hwe install` does:
 
 - installs `pkg/core.lst` + `pkg/dev.lst` from the distribution's repositories (on Ubuntu
-  the names go through `pkg/map/apt.map`); on Arch, `paru` is bootstrapped if `pkg/aur.lst`
-  is non-empty — AUR entries are skipped on Ubuntu, with a notice;
+  the names go through `pkg/map/apt.map`); on Arch, the AUR helper `yay` comes
+  along (a `paru` you already have is kept) — AUR entries are skipped on Ubuntu, with a notice;
 - symlinks `config/*` into `~/.config`, **keeping** your previous configs beside them as `*.hwe-bak`;
 - generates and applies the default theme (`mocha`);
 - makes `zsh` the login shell and enables NetworkManager + SDDM (the login screen).

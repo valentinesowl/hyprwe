@@ -29,8 +29,7 @@ _pkgs_read() {
 _pkgs_from() { _pkgs_read "$HWE_ROOT/pkg/$1"; }
 _pkgs_user() { _pkgs_read "$HWE_USER_CONFIG/$1"; }
 
-# Everything wanted from the AUR: HWE's list plus yours. Used both to decide
-# whether bootstrapping paru is warranted at all and to install.
+# Everything wanted from the AUR: HWE's list plus yours.
 _aur_wanted() { _pkgs_from aur.lst; _pkgs_user packages-aur.lst; }
 
 # Install one of HWE's lists. The names in pkg/*.lst are Arch's — the canonical
@@ -73,7 +72,7 @@ _pacman_retry() {
     done
 }
 
-# The AUR is Arch's, and so is paru. Elsewhere an aur.lst entry is simply not
+# The AUR is Arch's. Elsewhere an aur.lst entry is simply not
 # installable — say so once rather than failing per package.
 _aur_supported() {
     [[ "$(_distro_family)" == pacman ]] && return 0
@@ -82,26 +81,40 @@ _aur_supported() {
     return 1
 }
 
-_bootstrap_paru() {
-    _aur_supported || return 0
-    command -v paru >/dev/null 2>&1 && return 0
-    local aur; mapfile -t aur < <(_aur_wanted)
-    [[ ${#aur[@]} -eq 0 ]] && return 0   # no AUR packages requested → skip
-    log "Bootstrapping paru (AUR helper)"
-    _pacman_retry -S --needed base-devel git
+# The AUR helper on this machine: yay, or a paru its owner already uses.
+_aur_helper() {
+    local h
+    for h in yay paru; do
+        command -v "$h" >/dev/null 2>&1 && { printf '%s\n' "$h"; return 0; }
+    done
+    return 1
+}
+
+# Arch has no AUR helper of its own, so HWE brings yay. Best-effort: the AUR being
+# unreachable must not end an install that needs nothing from it.
+_bootstrap_aur_helper() {
+    [[ "$(_distro_family)" == pacman ]] || return 0
+    _aur_helper >/dev/null && return 0
+    log "Installing yay (AUR helper)"
     local tmp; tmp="$(mktemp -d)"
-    run git clone --depth=1 https://aur.archlinux.org/paru-bin.git "$tmp/paru-bin"
-    ( cd "$tmp/paru-bin" && makepkg -si --noconfirm )
+    if _pacman_retry -S --needed base-devel git \
+        && run git clone --depth=1 https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin" \
+        && ( cd "$tmp/yay-bin" && makepkg -si --noconfirm ); then
+        ok "yay installed"
+    else
+        warn "could not install yay — everything else goes on without it"
+        info "try again later with: hwe update"
+    fi
     rm -rf "$tmp"
 }
 
 _aur_install() {
     _aur_supported || return 0
-    local aur; mapfile -t aur < <(_aur_wanted)
+    local aur helper; mapfile -t aur < <(_aur_wanted)
     [[ ${#aur[@]} -eq 0 ]] && return 0
-    command -v paru >/dev/null 2>&1 || { warn "paru unavailable, skipping AUR packages"; return 0; }
+    helper="$(_aur_helper)" || { warn "no AUR helper, skipping AUR packages: ${aur[*]}"; return 0; }
     log "Installing ${#aur[@]} AUR packages"
-    run paru -S --needed --noconfirm "${aur[@]}"
+    run "$helper" -S --needed --noconfirm "${aur[@]}"
 }
 
 # --- config deployment ----------------------------------------------------
@@ -529,7 +542,7 @@ _setup_nvidia() {
     # the in-kernel nouveau driver, so say what is missing and go on.
     if ! pacman -Si "$driver" >/dev/null 2>&1; then
         warn "'$driver' is not in the Arch repositories — leaving this card on nouveau"
-        info "it may be in the AUR; after the install:  paru -S $driver"
+        info "it may be in the AUR; after the install:  yay -S $driver"
         return 0
     fi
 
@@ -926,11 +939,15 @@ _install_preflight() {
         *)      local upcmd="system upgrade" ;;
     esac
     [[ "${HWE_FULL_UPGRADE:-0}" == 1 || "${HWE_UNATTENDED:-0}" == 1 ]] && up="YES ($upcmd)"
+    local helper=""
+    [[ "$(_distro_family)" == pacman ]] && ! _aur_helper >/dev/null \
+        && helper="
+  • install yay, the AUR helper                         ${C_DIM}(yay-bin, built from the AUR)${C_RESET}"
     cat >&2 <<SUMMARY
 ${C_BOLD}HWE install will, on this machine:${C_RESET}
   • install packages from pkg/core.lst + pkg/dev.lst   ${C_DIM}(sudo $(_distro_family))${C_RESET}
   • take Hyprland from: ${comp}
-  • full system upgrade: ${up}
+  • full system upgrade: ${up}${helper}
   • symlink config/* into ~/.config                    ${C_DIM}(existing dirs -> *.hwe-bak)${C_RESET}
   • set gwenview as default image viewer                ${C_DIM}(merged into mimeapps.list)${C_RESET}
   • set your login shell to zsh                         ${C_DIM}(HWE_NO_ZSH=1 to skip)${C_RESET}
@@ -979,7 +996,7 @@ install_main() {
     _install_fetched_fonts
     _install_vm_packages
     _setup_nvidia
-    _bootstrap_paru
+    _bootstrap_aur_helper
     _aur_install
     _link_cli
     # Generate the theme BEFORE deploying: _deploy_configs symlinks top-level

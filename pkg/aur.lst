@@ -1,6 +1,6 @@
-# pkg/aur.lst — AUR packages installed via paru (bootstrapped automatically the
-# first time this list is non-empty). Left empty by default to keep provisioning
-# fast and dependency-light. Uncomment / add what you want.
+# pkg/aur.lst — AUR packages installed with yay, which `hwe install` brings itself.
+# Left empty by default to keep provisioning fast and dependency-light. Uncomment /
+# add what you want.
 
 # Examples:
 # visual-studio-code-bin       # VS Code (official binary)
