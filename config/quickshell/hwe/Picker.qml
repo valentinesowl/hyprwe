@@ -14,7 +14,8 @@
 // for a notice); a message under the band; the list surfaces below from a dense haze —
 // words, the chosen one white with a dot of accent light; pictures for wallpapers and
 // themes. The rest of the screen fogs over a little. Not a box anywhere.
-// Keys: type to filter · ↑↓ / Tab / PgUp PgDn (and ←→ among pictures) · Enter · Esc.
+// Keys: type to filter · ↑↓ / Tab / PgUp PgDn (and ←→ among pictures) · Enter · Esc;
+// a deletable list (spec.deletable — the clipboard): Del forgets a row, Shift+Del all.
 // Mouse: pointing moves the choice (inside the open picker), click chooses, wheel
 // scrolls, a click outside cancels.
 // Overlay layer, exclusive keyboard while open. A chain (center → submenu) does not
@@ -95,9 +96,10 @@ PanelWindow {
         if (mode === "drun") items = apps();
         else items = (s.items || []).map((it, i) => {
             const cur = !!it.current;                       // the current one: a quiet dot
-            return { text: shownText(it.text), raw: it.text, current: cur,
+            const shown = shownText(it.text);
+            return { text: shown, raw: it.text, current: cur,
                      sub: "", icon: it.icon || "", idx: i,
-                     hay: (it.text + " " + (it.meta || "")).toLowerCase() };
+                     hay: (it.text + " " + shown + " " + (it.meta || "")).toLowerCase() };
         });
         input.text = "";
         refilter();
@@ -109,7 +111,11 @@ PanelWindow {
         Qt.callLater(() => { if (view.item) view.item.positionViewAtIndex(sel, ListView.Center) });
     }
     function shownText(t) {
-        if (look === "clip") t = t.replace(/^\d+\t/, "");                    // cliphist ids
+        if (look === "clip") {
+            t = t.replace(/^\d+\t/, "");                                      // cliphist ids
+            const m = /^\[\[ binary data (.+) (\w+) (\d+)x(\d+) \]\]$/.exec(t);  // a picture
+            if (m) return "image  ·  " + m[2] + " " + m[3] + "×" + m[4] + "  ·  " + m[1];
+        }
         return t.replace(/\t/g, "   ");
     }
     // DesktopEntries scans lazily on first access (the first open came up empty): touch it
@@ -338,6 +344,14 @@ PanelWindow {
                 Keys.onPressed: (e) => {
                     const k = e.key;
                     if (k === Qt.Key_Escape) { pk.answer(1, ""); e.accepted = true }
+                    // a deletable list (the clipboard): Shift+Del clears it all, Del forgets
+                    // the chosen row — unless Del still has query text to delete forward
+                    else if (k === Qt.Key_Delete && pk.spec.deletable && (e.modifiers & Qt.ShiftModifier)) { pk.answer(11, ""); e.accepted = true }
+                    else if (k === Qt.Key_Delete && pk.spec.deletable && input.cursorPosition === input.text.length) {
+                        const it = pk.shownItems[pk.sel];
+                        if (it) pk.answer(10, it.raw);
+                        e.accepted = true;
+                    }
                     else if (k === Qt.Key_Return || k === Qt.Key_Enter) { pk.accept(); e.accepted = true }
                     else if (k === Qt.Key_Down || k === Qt.Key_Tab) { pk.move(pk.grid && k === Qt.Key_Down ? view.cols : 1); e.accepted = true }
                     else if (k === Qt.Key_Up || k === Qt.Key_Backtab) { pk.move(pk.grid && k === Qt.Key_Up ? -view.cols : -1); e.accepted = true }
@@ -394,6 +408,42 @@ PanelWindow {
             readonly property real picH: square ? 150 : 121
             readonly property int cols: pk.grid ? Math.max(1, Math.min(square ? 6 : 4, pk.shownItems.length)) : 1
             sourceComponent: pk.grid ? gridComp : listComp
+        }
+    }
+
+    // ───────────────────────── the clipboard: the chosen picture, beside the list
+    // It surfaces from the fog to the right of the words while an image row is the
+    // chosen one (hwe clip hands the decoded file after the row).
+    readonly property string clipPic: look === "clip" && shownItems[sel] ? shownItems[sel].icon || "" : ""
+    Item {
+        id: clipPreview
+        readonly property real boxW: 360
+        readonly property real boxH: 240
+        x: Math.min(body.x + body.width + 36, pk.width - boxW - 24)     // a narrow screen: over the list's end
+        y: body.y + (pk.spec.mesg ? 30 : 0)
+        width: boxW; height: boxH
+        opacity: pk.fade * (pk.clipPic !== "" && clipImg.status === Image.Ready ? 1 : 0)
+        Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        visible: opacity > 0.01
+        ShaderEffect {                   // its own patch of dense haze, no edge
+            x: -90; y: -70; width: parent.width + 180; height: parent.height + 140
+            property vector2d sizev: Qt.vector2d(width, height)
+            property vector2d centerv: Qt.vector2d(width / 2, height / 2)
+            property vector2d radiiv: Qt.vector2d(width / 2, height / 2)
+            property color tone: pk.theme.bgDark
+            property real plateau: 0.6
+            property real strength: 0.93
+            fragmentShader: Qt.resolvedUrl("cloud.frag.qsb")
+        }
+        Image {
+            id: clipImg
+            anchors.left: parent.left; anchors.top: parent.top
+            width: parent.boxW; height: parent.boxH
+            horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignTop
+            source: pk.clipPic ? "file://" + pk.clipPic : ""
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true; smooth: true; mipmap: true
+            sourceSize.width: 720
         }
     }
 

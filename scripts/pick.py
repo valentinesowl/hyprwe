@@ -7,7 +7,7 @@ separator (``text\\x1fpath``). The spec goes to the shell over IPC, and the answ
 comes back through a FIFO the shell writes once the user has chosen.
 
     pick.py [--prompt P] [--mesg M] [--warn] [--look LOOK] [--index]
-            [--selected N] [--current N] [--custom] [--no-input] [--no-list]
+            [--selected N] [--current N] [--custom] [--no-input] [--no-list] [--deletable]
 
     --look      list (default) · report (wide, read-only) · keys (wide, no query)
                 · clip (wider; cliphist ids hidden) · themes / walls (pictures)
@@ -17,8 +17,10 @@ comes back through a FIFO the shell writes once the user has chosen.
     --custom    Enter on typed text that matches no row returns that text
     --no-input  no query on the line (the keys are still taken)
     --no-list   a question: only the typed text is returned
+    --deletable Del asks to forget the chosen row, Shift+Del to clear them all
 
-Exit: 0 chosen (the answer on stdout), 1 cancelled, 2 the shell is not running.
+Exit: 0 chosen (the answer on stdout), 1 cancelled, 2 the shell is not running;
+with --deletable also 10 forget this row (the row on stdout), 11 clear them all.
 A second hwe picker opened while one is up closes it (the shell does that): the key
 that opened a menu, pressed again, closes it — and the second call exits 1.
 """
@@ -84,6 +86,7 @@ def build_spec(args: argparse.Namespace, rows: list[dict]) -> dict:
         "custom": args.custom,
         "index": args.index,
         "selected": args.selected,
+        "deletable": args.deletable,
         "items": rows,
     }
 
@@ -100,6 +103,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--custom", action="store_true")
     ap.add_argument("--no-input", action="store_true")
     ap.add_argument("--no-list", action="store_true")
+    ap.add_argument("--deletable", action="store_true")
     return ap.parse_args(argv)
 
 
@@ -142,7 +146,13 @@ def main(argv: list[str]) -> int:
     finally:
         cleanup()
     code, _, text = reply.partition("\n")
-    if code.strip() != "0":
+    code = code.strip()
+    if args.deletable and code == "11":
+        return 11
+    if args.deletable and code == "10":
+        sys.stdout.write(text + "\n")
+        return 10
+    if code != "0":
         return 1
     if text != "":
         sys.stdout.write(text + "\n")

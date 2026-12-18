@@ -256,6 +256,7 @@ _center_tools() {
         "DESKTOP TOOLS\nThe same actions as the regular keybindings" \
         "Application launcher  Search installed applications" \
         "Clipboard history     Pick a recent clipboard entry" \
+        "Clear clipboard       Forget the whole clipboard history" \
         "Screenshot            Capture a region to the clipboard" \
         "Record screen         Toggle whole-screen recording" \
         "Night light           Toggle hyprsunset" \
@@ -265,11 +266,15 @@ _center_tools() {
     case "$choice" in
         0) _shell_ipc picker apps >/dev/null 2>&1 || _center_run shell start ;;
         1) _center_run clip show ;;
-        2) _center_run screenshot region ;;
-        3) _center_run record toggle ;;
-        4) _center_run sunset toggle ;;
-        5) _center_run keys ;;
-        6) _center_run power ;;
-        7) _center_root ;;
+        2)
+            _center_confirm "Clear the clipboard history?" "Every entry and picture is forgotten" || return 0
+            _center_run clip wipe
+            ;;
+        3) _center_run screenshot region ;;
+        4) _center_run record toggle ;;
+        5) _center_run sunset toggle ;;
+        6) _center_run keys ;;
+        7) _center_run power ;;
+        8) _center_root ;;
     esac
 }

@@ -26,6 +26,11 @@ the three sources cannot drift apart.
 - **Do not disturb** (`SUPER+SHIFT+N`). Notifications go straight to beads and only critical
   ones are told; `QUIET` stands on the band meanwhile, and a click on it ends it.
 
+- **The clipboard history shows pictures**, the chosen one beside the list. They are cached
+  in `~/.cache/hwe/clip`, which follows the history.
+- **The clipboard history can be cleared where it is read**: `Del` forgets an entry,
+  `Shift+Del` clears everything after a confirmation. The command center has it too.
+
 ### Fixed
 
 - `hwe install` refused every system whose language is not English: the Hyprland version

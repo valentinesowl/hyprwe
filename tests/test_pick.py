@@ -111,3 +111,17 @@ def test_the_spec_file_is_private(repo, fake_shell, tmp_path):
     # the rows may be clipboard history: the spec must not be readable by others
     run_pick(repo, fake_shell, [], "secret\n", "1\n")
     assert (tmp_path / "seen.json.mode").read_text().strip() == "600"
+
+
+def test_a_deletable_list_can_ask_to_forget_a_row_or_clear_all(repo, fake_shell):
+    r = run_pick(repo, fake_shell, ["--deletable"], "1\ta\n2\tb\n", "10\n2\tb")
+    assert r.returncode == 10 and r.stdout == "2\tb\n"
+    r = run_pick(repo, fake_shell, ["--deletable"], "1\ta\n", "11\n")
+    assert r.returncode == 11 and r.stdout == ""
+
+
+def test_without_deletable_those_answers_are_a_cancel(repo, fake_shell):
+    # only a caller that asked for Del / Shift+Del may be told about them
+    for reply in ("10\n2\tb", "11\n"):
+        r = run_pick(repo, fake_shell, [], "1\ta\n2\tb\n", reply)
+        assert r.returncode == 1 and r.stdout == ""

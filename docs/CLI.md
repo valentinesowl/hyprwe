@@ -47,6 +47,8 @@ needs for 4.5:1 contrast.
   write the query on the line, with the choices below; themes and wallpapers are pictures. The
   same key pressed again closes it. In the launcher `=` starts a calculation (`=0xff*2`,
   `=(1.5+2)^2`); Enter copies the result.
+- **The clipboard** (`SUPER+C`) shows the chosen picture beside the list. `Del` forgets an
+  entry, `Shift+Del` clears the whole history after a confirmation.
 - **Modes and long work** — while `SUPER+S` holds the number keys, they are spelled out at the
   line's centre; `hwe update` fills a stretch of the line as it goes.
 - **Windows** — a neutral border that dissolves downward and workspaces that dissolve
