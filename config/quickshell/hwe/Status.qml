@@ -1,8 +1,13 @@
-// Status.qml — network, VPN, sound, brightness, updates, battery in the band (LANGUAGE.md §5).
+// Status.qml — network, VPN, Bluetooth, sound, brightness, updates, battery in the band (LANGUAGE.md §5).
 // Icons live in the fog: fg_dim, quiet; each is an entry point with an explicit act
 // (never hover, §2.7):
 //   network, VPN — click: the NetworkManager menu (nm-applet's, under the icon);
 //                  fallback nmtui in a terminal
+//   Bluetooth    — only with an adapter; clear ink while a device is connected.
+//                  Click: its menu (FogMenu list): on/off, known devices (click:
+//                  connect / disconnect, battery), "Find new devices" (click one to
+//                  pair; it connects once paired), Blueman for the rest. Pairing codes
+//                  are asked by blueman-applet's agent (it stays in the tray).
 //   sound        — scroll: volume ±5%, click: mute      } both surface the right edge
 //   brightness   — scroll: ±5%                          } (Levels.touched)
 //   moon         — click: night light on/off (hwe sunset); accent while on
@@ -16,6 +21,7 @@ import Quickshell
 import Quickshell.Services.UPower
 import Quickshell.Services.Pipewire
 import Quickshell.Networking
+import Quickshell.Bluetooth
 import Quickshell.Io
 import Quickshell.Services.SystemTray
 
@@ -60,6 +66,66 @@ Row {
             }
         }
         Quickshell.execDetached(["kitty", "-e", "nmtui"]);
+    }
+
+    // ───────────────────────── Bluetooth (BlueZ through Quickshell.Bluetooth)
+    readonly property var bt: Bluetooth.defaultAdapter
+    readonly property bool btOn: !!bt && bt.enabled
+    readonly property int btLinked: !btOn ? 0 : bt.devices.values.filter(d => d.connected).length
+    property bool btScanStarted: false     // our search: it stops when the menu closes
+    property var btWantLink: ({})          // address → connect as soon as it is paired
+    function btName(d) { return d.name || d.deviceName || d.address }
+    function btBare(d) { return /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(st.btName(d)) }   // no name yet
+    function btItems() {
+        const a = st.bt;
+        if (!a) return [];
+        const out = [{ text: "Bluetooth", marked: a.enabled, keep: true, act: () => { a.enabled = !a.enabled } }];
+        if (a.enabled) {
+            const devs = a.devices.values;
+            const byName = (x, y) => (y.connected - x.connected) || st.btName(x).localeCompare(st.btName(y));
+            const known = devs.filter(d => d.paired || d.bonded).sort(byName);
+            if (known.length) out.push({ separator: true });
+            for (const d of known) {
+                const how = d.state === BluetoothDeviceState.Connecting ? "connecting"
+                          : d.state === BluetoothDeviceState.Disconnecting ? "disconnecting"
+                          : d.connected && d.batteryAvailable ? Math.round(d.battery > 1 ? d.battery : d.battery * 100) + "%" : "";
+                out.push({ text: st.btName(d) + (how ? "  ·  " + how : ""), marked: d.connected, keep: true,
+                           act: () => { if (d.connected) d.disconnect(); else d.connect() } });
+            }
+            out.push({ separator: true });
+            if (a.discovering) {
+                out.push({ text: "Searching  ·  stop", keep: true, act: () => { a.discovering = false } });
+                for (const d of devs.filter(d => !d.paired && !d.bonded && !st.btBare(d)).sort(byName))
+                    out.push({ text: st.btName(d) + (d.pairing ? "  ·  pairing" : "  +"), keep: true,
+                               act: () => { const w = Object.assign({}, st.btWantLink); w[d.address] = true;
+                                            st.btWantLink = w; d.trusted = true; d.pair() } });
+            } else {
+                out.push({ text: "Find new devices", keep: true,
+                           act: () => { st.btScanStarted = true; a.discovering = true } });
+            }
+        }
+        out.push({ separator: true });
+        out.push({ text: "Blueman", act: () => Quickshell.execDetached(["blueman-manager"]) });
+        return out;
+    }
+    function btMenu(icon) {
+        st.fogMenu.openList(st.btItems, icon.mapToItem(null, icon.width, 0).x, () => {
+            if (st.btScanStarted && st.bt) st.bt.discovering = false;
+            st.btScanStarted = false;
+        });
+    }
+    // a device paired from the menu connects at once
+    Instantiator {
+        model: Bluetooth.devices
+        delegate: Connections {
+            required property var modelData
+            target: modelData
+            function onPairedChanged() {
+                if (!modelData.paired || !st.btWantLink[modelData.address]) return;
+                const w = Object.assign({}, st.btWantLink); delete w[modelData.address]; st.btWantLink = w;
+                modelData.connect();
+            }
+        }
     }
 
     // ───────────────────────── VPN (NetworkManager: wireguard + vpn connections)
@@ -195,6 +261,19 @@ Row {
             anchors.fill: parent; anchors.margins: -4
             cursorShape: Qt.PointingHandCursor
             onClicked: st.nmMenu(vpnIcon)
+        }
+    }
+
+    Glyph {
+        id: btIcon
+        visible: !!st.bt
+        text: !st.btOn ? "\u{f00b2}" : st.btLinked > 0 ? "\u{f00b1}" : "\u{f00af}"   // off / linked / on
+        color: st.btLinked > 0 || lifted ? st.theme.fgWhite : st.theme.fgDim
+        opacity: st.btOn ? 1 : 0.55
+        MouseArea {
+            anchors.fill: parent; anchors.margins: -4
+            cursorShape: Qt.PointingHandCursor
+            onClicked: st.btMenu(btIcon)
         }
     }
 

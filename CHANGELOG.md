@@ -31,6 +31,10 @@ the three sources cannot drift apart.
 - **The clipboard history can be cleared where it is read**: `Del` forgets an entry,
   `Shift+Del` clears everything after a confirmation. The command center has it too.
 
+- **Bluetooth on the band.** Its menu turns it on and off, connects known devices and shows
+  their battery, and finds and pairs new ones. Blueman stays in the tray and asks for
+  pairing codes.
+
 ### Fixed
 
 - `hwe install` refused every system whose language is not English: the Hyprland version

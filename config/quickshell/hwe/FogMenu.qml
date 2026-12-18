@@ -1,4 +1,7 @@
-// FogMenu.qml — an application menu (tray, NetworkManager) in the fog language.
+// FogMenu.qml — an application menu (tray, NetworkManager) in the fog language; or a
+// list the shell makes itself (Bluetooth): openList(fn, x, whenClosed), fn() → entries
+// { text, marked, enabled, separator, keep, act } — re-read live while open; `keep`:
+// the menu stays open after the act (to watch a device connect).
 // Not a box: the entries are words surfacing from a dark haze under the band,
 // right-aligned to the icon that opened them; they always open downward-left (no flip).
 // Submenus replace the list in place, with "‹" to go back. Checked / selected = a
@@ -21,16 +24,37 @@ PopupWindow {
     required property int bandH
 
     property var root: null              // QsMenuHandle of the open menu, null = closed
+    property var custom: null            // or a function → the shell's own entries
+    property var whenClosed: null          // called once when a custom list closes
+    readonly property bool open: root !== null || custom !== null
     property var stack: []               // submenu path, by entry TEXT (not object)
     property real anchorRight: 0         // x (in host) of the opener icon's right edge
     readonly property real pad: 70       // room for the haze around the words
 
     function openAt(handle, rightX) {
         if (root === handle && visible) { close(); return }       // the same icon again: close
+        close();
         ready = false; shown = false; stack = []; anchorRight = rightX; root = handle;
         settle.restart();
     }
-    function close() { root = null; stack = []; ready = false; shown = false }
+    function openList(fn, rightX, closed) {
+        if (custom === fn && visible) { close(); return }
+        close();
+        ready = false; shown = false; stack = []; anchorRight = rightX; custom = fn; whenClosed = closed || null;
+        settle.restart();
+    }
+    function close() {
+        const cb = whenClosed;
+        root = null; custom = null; whenClosed = null; stack = []; ready = false; shown = false;
+        if (cb) { try { cb() } catch (e) {} }
+    }
+    // the shell's own entries, shaped like DBus menu entries for the same delegates
+    function shaped(list) {
+        return list.map(x => ({ text: x.text || "", enabled: x.enabled !== false, isSeparator: !!x.separator,
+                                hasChildren: false, buttonType: x.marked === undefined ? 0 : 1,
+                                checkState: x.marked ? Qt.Checked : Qt.Unchecked, keep: !!x.keep,
+                                triggered: x.act || (() => {}) }));
+    }
 
     // DBus menus arrive in pieces: show once the entries stop changing (one appearance,
     // already at its final size)
@@ -38,15 +62,15 @@ PopupWindow {
     property bool shown: false
     Timer { id: settle; interval: 90; onTriggered: { mw.ready = true; mw.shown = true } }
     Connections {
-        target: mw.entries
+        target: mw.custom ? null : mw.entries
         function onValuesChanged() { if (mw.root !== null && !mw.ready) settle.restart() }
     }
     onStackChanged: if (root !== null) { ready = false; settle.restart() }
 
     // the compositor dismissed the popup (a click elsewhere): forget the menu
-    onVisibleChanged: if (!visible && root !== null && shown) close()
+    onVisibleChanged: if (!visible && open && shown) close()
 
-    visible: root !== null && shown
+    visible: open && shown
     grabFocus: true
     // input only where the words are: a click on the empty margin of the fixed-size
     // surface counts as a click elsewhere (dismisses)
@@ -81,10 +105,11 @@ PopupWindow {
         for (const e of model.values) if (e.text === text && e.hasChildren) return e;
         return null;
     }
-    QsMenuOpener { id: rootOpener; menu: mw.root }
+    QsMenuOpener { id: rootOpener; menu: mw.custom ? null : mw.root }
     QsMenuOpener { id: sub1; menu: mw.stack.length >= 1 ? mw.find(rootOpener.children, mw.stack[0]) : null }
     QsMenuOpener { id: sub2; menu: mw.stack.length >= 2 ? mw.find(sub1.children, mw.stack[1]) : null }
-    readonly property var entries: stack.length >= 2 ? sub2.children
+    readonly property var entries: custom ? shaped(custom())
+                                 : stack.length >= 2 ? sub2.children
                                  : stack.length === 1 ? sub1.children : rootOpener.children
 
     Item {
@@ -178,7 +203,7 @@ PopupWindow {
                                         Qt.callLater(() => { const s = mw.stack.slice(); if (s.length < 2) s.push(t); mw.stack = s });
                                     } else {
                                         row.modelData.triggered();
-                                        mw.close();
+                                        if (!row.modelData.keep) mw.close();
                                     }
                                 }
                             }

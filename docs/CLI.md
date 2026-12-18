@@ -34,8 +34,9 @@ needs for 4.5:1 contrast.
 
 - **The band** — a thin line along the top of every screen. On the left, one pillar per
   workspace (its height is the window count, the focused one is lit). On the right, the tray,
-  network and VPN, sound, brightness, the night light's moon, pending package updates, the
+  network and VPN, Bluetooth, sound, brightness, the night light's moon, pending package updates, the
   battery (its number only when low), the keyboard layout (a click switches it), date and time.
+  A click on Bluetooth opens its menu: on and off, known devices, and a search for new ones.
 - **Notifications** are told on the line: a light runs along it and the words surface at its
   centre. `SUPER+Return` answers the one on screen; a right click puts it away. An unanswered
   notification becomes a bead at the line's end — they all accumulate; pointing at a bead shows
