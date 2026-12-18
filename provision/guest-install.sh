@@ -431,14 +431,17 @@ _disable_duplicate_user_units() {
 # HWE_NVIDIA_DRIVER pins the package if generation detection guesses wrong.
 
 # Pure: map an NVIDIA chip codename (TU116, GA104, GP104, …) to its driver
-# package. Open kernel modules cover Turing and newer; older cards (and Volta)
-# need the proprietary series. Unknown/blank codename → the proprietary DKMS
-# package, which supports the widest card range. Status: 0 confident, 1 fallback.
+# package. Arch ships only the open kernel modules, which cover Turing and newer;
+# the last driver for anything older lives in the AUR. Unknown/blank codename → the
+# open modules: a card hwdata cannot name yet is a new one. Status: 0 confident,
+# 1 fallback.
 _nvidia_driver_for_codename() {
     case "${1^^}" in
         TU*|GA*|AD*|GH*|GB*) printf 'nvidia-open-dkms\n'; return 0 ;;  # Turing → Blackwell
-        GP*|GM*|GK*|GF*|GV*) printf 'nvidia-dkms\n';      return 0 ;;  # Fermi → Pascal (+Volta)
-        *)                   printf 'nvidia-dkms\n';      return 1 ;;  # unknown → safe broad
+        GV*|GP*|GM*)         printf 'nvidia-580xx-dkms\n'; return 0 ;;  # Maxwell → Volta (AUR)
+        GK*)                 printf 'nvidia-470xx-dkms\n'; return 0 ;;  # Kepler (AUR)
+        GF*)                 printf 'nvidia-390xx-dkms\n'; return 0 ;;  # Fermi (AUR)
+        *)                   printf 'nvidia-open-dkms\n';  return 1 ;;  # unknown → a new card
     esac
 }
 
@@ -518,8 +521,16 @@ _setup_nvidia() {
             info "NVIDIA $cn detected — selecting '$driver'"
         else
             warn "NVIDIA GPU detected but its generation is unreadable — defaulting to '$driver'"
-            info "for a Turing+ card, re-run with HWE_NVIDIA_DRIVER=nvidia-open-dkms"
+            info "for a card older than Turing (GTX 16xx / RTX 20xx), re-run with HWE_NO_NVIDIA=1"
         fi
+    fi
+
+    # A driver pacman cannot install must not end the install: the card still works on
+    # the in-kernel nouveau driver, so say what is missing and go on.
+    if ! pacman -Si "$driver" >/dev/null 2>&1; then
+        warn "'$driver' is not in the Arch repositories — leaving this card on nouveau"
+        info "it may be in the AUR; after the install:  paru -S $driver"
+        return 0
     fi
 
     log "Configuring NVIDIA: driver + DRM modeset + initramfs"
@@ -548,8 +559,12 @@ _setup_nvidia() {
         0)  run sudo cp -n /etc/mkinitcpio.conf "/etc/mkinitcpio.conf.hwe-bak.$$" 2>/dev/null || true
             run sudo install -m644 "$tmp" /etc/mkinitcpio.conf
             _install_nvidia_pacman_hook "$driver"
-            run sudo mkinitcpio -P || warn "mkinitcpio -P failed — check before rebooting"
-            ok "NVIDIA configured ($driver). Reboot to load the modules." ;;
+            if run sudo mkinitcpio -P; then
+                ok "NVIDIA configured ($driver). Reboot to load the modules."
+            else
+                HWE_INITRAMFS_FAILED=1
+                err "mkinitcpio -P failed — the initramfs may be incomplete"
+            fi ;;
         2)  _install_nvidia_pacman_hook "$driver"
             info "mkinitcpio already lists the NVIDIA modules — nothing to rebuild" ;;
         *)  warn "MODULES=() not found in /etc/mkinitcpio.conf — skipped the initramfs edit"
@@ -983,6 +998,11 @@ install_main() {
     ok "HWE install complete."
     info "Hyprland config is health-checked at each login (hwe checkconfig)"
     _warn_no_shell
+    if [[ "${HWE_INITRAMFS_FAILED:-0}" == 1 ]]; then
+        err "do NOT reboot yet: rebuilding the initramfs failed, and this machine may not boot"
+        info "check the free space on /boot, then run until it passes:  sudo mkinitcpio -P"
+        return 1
+    fi
     # Match the path _setup_login just configured — same condition it branched
     # on. A manual install in a VM got tty1 autologin, and pointing that user at
     # an SDDM greeter describes a login screen they will never see.

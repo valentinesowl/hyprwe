@@ -41,6 +41,10 @@ the three sources cannot drift apart.
   missing display manager, and `hwe install` took that for another one and left SDDM off, so
   the machine booted to a TTY. `hwe update` enables it on a machine left that way — once, so
   SDDM you disable yourself stays disabled.
+- An NVIDIA card older than Turing no longer ends the install: Arch dropped `nvidia-dkms`.
+  Such a card stays on nouveau and the install names its AUR driver.
+- A failed initramfs rebuild is no longer reported as "NVIDIA configured"; the install ends
+  with a warning not to reboot.
 - `hwe install` refused every system whose language is not English: the Hyprland version
   was looked up under its English label in pacman's (and apt's) translated output, so it
   stopped with "Hyprland >= 0.57.0 is required", whether Hyprland was installed or not. A

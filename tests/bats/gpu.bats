@@ -32,12 +32,13 @@ load_install() {
     done
 }
 
-@test "pre-Turing codenames (incl. Volta) select the proprietary series" {
+@test "older codenames name the last driver that supports them" {
     load_install
-    for cn in GP104 GM206 GK110 GF119 GV100; do
-        run _nvidia_driver_for_codename "$cn"
+    local row
+    for row in GV100:580 GP104:580 GM206:580 GK110:470 GF119:390; do
+        run _nvidia_driver_for_codename "${row%:*}"
         assert_success
-        assert_output "nvidia-dkms"
+        assert_output "nvidia-${row#*:}xx-dkms"
     done
 }
 
@@ -48,14 +49,60 @@ load_install() {
     assert_output "nvidia-open-dkms"
 }
 
-@test "an unknown or blank codename falls back to the broad package, non-zero status" {
+@test "an unknown or blank codename is taken for a new card, non-zero status" {
     load_install
     run _nvidia_driver_for_codename ""
     assert_failure
-    assert_output "nvidia-dkms"
+    assert_output "nvidia-open-dkms"
     run _nvidia_driver_for_codename "XX999"
     assert_failure
-    assert_output "nvidia-dkms"
+    assert_output "nvidia-open-dkms"
+}
+
+# _setup_nvidia on a stand-in bare-metal Arch; the arguments are extra bash lines
+setup_nvidia() {
+    run bash -c '
+        set -euo pipefail
+        source "$HWE_ROOT/lib/common.sh"
+        source "$HWE_ROOT/provision/guest-install.sh"
+        systemd-detect-virt() { return 1; }
+        _nvidia_gpu_present() { return 0; }
+        _distro_family()      { echo pacman; }
+        _installed_kernels()  { echo linux; }
+        _pacman_retry()       { echo "INSTALL $*"; }
+        _install_nvidia_pacman_hook() { :; }
+        cp()                  { printf "MODULES=()\n" > "${@: -1}"; }
+        confirm()             { return 0; }
+        pacman()              { return 0; }
+        run()                 { if [[ "$1" == sudo && "$2" == tee ]]; then cat >/dev/null; fi; echo "RUN $*"; }
+        '"$1"'
+        _setup_nvidia
+        echo "failed=${HWE_INITRAMFS_FAILED:-0}"
+    '
+}
+
+@test "a driver that is not in the repositories does not end the install" {
+    setup_nvidia '_nvidia_codename() { echo GP104; }; pacman() { return 1; }'
+    assert_success
+    assert_output --partial "nvidia-580xx-dkms"
+    assert_output --partial "nouveau"
+    refute_output --partial "INSTALL"
+}
+
+@test "a failed initramfs is never reported as configured" {
+    setup_nvidia '_nvidia_codename() { echo AD103; }; run() { [[ "$*" != "sudo mkinitcpio -P" ]]; }'
+    assert_success
+    assert_output --partial "mkinitcpio -P failed"
+    refute_output --partial "NVIDIA configured"
+    assert_output --partial "failed=1"
+}
+
+@test "a rebuilt initramfs is reported as configured" {
+    setup_nvidia '_nvidia_codename() { echo AD103; }'
+    assert_success
+    assert_output --partial "INSTALL -S --needed nvidia-open-dkms"
+    assert_output --partial "NVIDIA configured (nvidia-open-dkms)"
+    assert_output --partial "failed=0"
 }
 
 # --- mkinitcpio MODULES edit ----------------------------------------------
@@ -118,6 +165,7 @@ load_install() {
         systemd-detect-virt() { return 1; }   # pretend bare metal
         _nvidia_gpu_present()  { return 0; }
         _distro_family()       { echo pacman; }
+        pacman()               { return 0; }
         _nvidia_codename()     { return 1; }   # old hwdata: empty codename, non-zero status
         _setup_nvidia </dev/null               # confirm hits EOF, declines, returns 0 cleanly
     '
@@ -135,6 +183,7 @@ load_install() {
         systemd-detect-virt() { return 1; }
         _nvidia_gpu_present()  { return 0; }
         _distro_family()       { echo pacman; }
+        pacman()               { return 0; }
         _nvidia_codename()     { echo "SHOULD-NOT-BE-CALLED"; }
         _setup_nvidia </dev/null
     '

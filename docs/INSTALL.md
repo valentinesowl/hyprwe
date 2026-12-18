@@ -40,9 +40,10 @@ change is live right away. Settings of your own belong in `~/.config/hwe/` inste
 
 Intel/AMD work out of the box — mesa comes along with Hyprland, the drivers are in-tree.
 **NVIDIA** is detected by the installer via `lspci` and set up for you — on Arch only; on
-Ubuntu it says so and leaves the GPU alone. The setup covers the driver (open modules for
-Turing+, proprietary for older cards), DRM modesetting, initramfs modules and a pacman
-rebuild hook. That touches boot, so it asks for confirmation.
+Ubuntu it says so and leaves the GPU alone. The setup covers the driver (open modules,
+Turing and newer), DRM modesetting, initramfs modules and a pacman rebuild hook. That
+touches boot, so it asks for confirmation. Arch no longer ships a driver for older cards:
+they stay on nouveau, and the installer names the AUR package.
 
 `HWE_NO_NVIDIA=1` skips this path entirely; `HWE_NVIDIA_DRIVER=<package>` pins the driver if the
 generation detection guessed wrong. `hwe uninstall` does **not** roll that layer back
