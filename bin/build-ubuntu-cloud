@@ -219,8 +219,8 @@ normal_stat="$(debugfs -R 'stat /boot/grub/i386-pc/normal.mod' "$ROOT_PART" 2>/d
     || die "GRUB BIOS modules are absent from the exported root filesystem"
 [[ "$normal_stat" =~ Size:\ +[1-9][0-9]* ]] \
     || die "GRUB normal.mod is empty in the exported root filesystem"
-debugfs -R 'cat /boot/grub/grub.cfg' "$ROOT_PART" 2>/dev/null \
-    | grep -qF "menuentry 'Ubuntu $RELEASE'" \
+grub_cfg="$(debugfs -R 'cat /boot/grub/grub.cfg' "$ROOT_PART" 2>/dev/null)" || grub_cfg=""
+[[ "$grub_cfg" == *"menuentry 'Ubuntu $RELEASE'"* ]] \
     || die "GRUB config is absent from the exported root filesystem"
 dd if="$ROOT_PART" of="$RAW" bs=1M seek=2 conv=notrunc,sparse status=none
 

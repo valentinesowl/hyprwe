@@ -44,7 +44,7 @@ log "Checking pkg/map/apt.map against $(. /etc/os-release && printf '%s %s' "$NA
 # network finds every package missing and accuses the map of being wrong, which
 # is the one conclusion the evidence cannot support.
 _sudo apt-get update -qq >/dev/null 2>&1
-if ! find /var/lib/apt/lists -maxdepth 1 -name '*Packages*' -size +0c -print -quit 2>/dev/null | grep -q .; then
+if [[ -z "$(find /var/lib/apt/lists -maxdepth 1 -name '*Packages*' -size +0c -print -quit 2>/dev/null)" ]]; then
     err "no package index was downloaded — the archive did not answer"
     info "nothing was checked; this says nothing about pkg/map/apt.map"
     exit 2
