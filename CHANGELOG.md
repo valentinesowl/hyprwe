@@ -20,6 +20,9 @@ the three sources cannot drift apart.
   the old one fades out to the fog's ground and the new one fades in once it has loaded —
   so does the first picture of a session.
 
+- **The launcher calculates.** A query that starts with `=` is arithmetic: `+ - * / % ^`,
+  parentheses, `0x` and `0b`, `pi`. Enter copies the result.
+
 ### Fixed
 
 - `hwe install` refused every system whose language is not English: the Hyprland version

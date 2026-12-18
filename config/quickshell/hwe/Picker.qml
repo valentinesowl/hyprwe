@@ -7,6 +7,9 @@
 // spec: { prompt, mesg, warn, look: list|report|keys|clip|themes|walls, input, list,
 //         custom, index, selected, items: [{ text, icon, meta, current }], reply }
 //
+// In the launcher a query that starts with "=" is arithmetic: the result is the one row,
+// Enter copies it (wl-copy).
+//
 // The query is written ON the band line, at its centre (the line opens around it, as
 // for a notice); a message under the band; the list surfaces below from a dense haze —
 // words, the chosen one white with a dot of accent light; pictures for wallpapers and
@@ -149,6 +152,13 @@ PanelWindow {
     // every word somewhere (case-insensitive); the launcher
     // also ranks names that start with the query first
     function refilter() {
+        if (calcMode) {                   // "=expr" in the launcher: one row, the result
+            const v = calc(input.text.slice(1));
+            shownItems = v === null ? [] : [{ text: fmt(v), raw: fmt(v), calc: true, idx: 0,
+                sub: Number.isInteger(v) && Math.abs(v) < 2 ** 53 && input.text.slice(1).trim() !== fmt(v)
+                     ? (v < 0 ? "-0x" : "0x") + Math.abs(v).toString(16) : "" }];
+            return;
+        }
         const q = input.text.toLowerCase(), toks = q.split(/\s+/).filter(t => t);
         if (!toks.length) { shownItems = items; return }
         const hit = items.filter(it => toks.every(t => it.hay.includes(t)));
@@ -158,6 +168,55 @@ PanelWindow {
         }
         shownItems = hit;
     }
+    // ───────────────────────── the calculator: "=" opens it in the launcher
+    // Arithmetic only, by its own parser (never eval): + - * / % ^ (right-assoc), unary
+    // minus, parentheses, 0x/0b literals, 1e3, pi; a comma reads as the decimal point.
+    // null for anything unfinished or not finite — the list is simply empty then.
+    readonly property bool calcMode: mode === "drun" && input.text.startsWith("=")
+    function calc(src) {
+        const s = src.replace(/\*\*/g, "^").replace(/,/g, ".").replace(/\s+/g, "").toLowerCase();
+        let i = 0;
+        function atom() {
+            if (s[i] === "(") { i++; const v = expr(); if (s[i] !== ")") throw 0; i++; return v }
+            if (s.startsWith("pi", i)) { i += 2; return Math.PI }
+            const m = /^(0x[0-9a-f]+|0b[01]+|(\d+\.?\d*|\.\d+)(e[+-]?\d+)?)/.exec(s.slice(i));
+            if (!m) throw 0;
+            i += m[0].length;
+            const t = m[0];
+            return t.startsWith("0x") ? parseInt(t.slice(2), 16) : t.startsWith("0b") ? parseInt(t.slice(2), 2) : parseFloat(t);
+        }
+        function unary() {
+            if (s[i] === "-") { i++; return -unary() }
+            if (s[i] === "+") { i++; return unary() }
+            const b = atom();
+            if (s[i] === "^") { i++; return Math.pow(b, unary()) }
+            return b;
+        }
+        function term() {
+            let v = unary();
+            while (s[i] === "*" || s[i] === "/" || s[i] === "%") {
+                const op = s[i++], r = unary();
+                v = op === "*" ? v * r : op === "/" ? v / r : v % r;
+            }
+            return v;
+        }
+        function expr() {
+            let v = term();
+            while (s[i] === "+" || s[i] === "-") { const op = s[i++], r = term(); v = op === "+" ? v + r : v - r }
+            return v;
+        }
+        try {
+            if (s === "") return null;
+            const v = expr();
+            return i === s.length && isFinite(v) ? v : null;
+        } catch (e) { return null }
+    }
+    function fmt(v) {
+        if (Number.isSafeInteger(v)) return String(v);
+        const p = Number(v.toPrecision(12));          // 0.1+0.2 → 0.3; never invented zeros:
+        return Math.abs(p) >= 1e15 ? p.toExponential() : String(p);    // big ones in e-notation
+    }
+
     function move(d) {
         if (!shownItems.length) return;
         sel = Math.max(0, Math.min(shownItems.length - 1, sel + d));
@@ -170,6 +229,7 @@ PanelWindow {
             if (spec.custom && mode === "dmenu" && input.text !== "") answer(0, input.text);
             return;
         }
+        if (it.calc) { Quickshell.execDetached(["wl-copy", "--", it.raw]); answer(0, ""); return }
         if (mode === "drun") { launch(it.entry); answer(0, ""); return }
         answer(0, spec.index ? String(it.idx) : it.raw);
     }
@@ -250,7 +310,7 @@ PanelWindow {
             id: promptText
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
-            text: (pk.spec.prompt || (pk.mode === "drun" ? "apps" : "")).toUpperCase()
+            text: (pk.calcMode ? "calc" : pk.spec.prompt || (pk.mode === "drun" ? "apps" : "")).toUpperCase()
             color: pk.theme.fgDim
             font.family: pk.theme.family; font.pixelSize: 10; font.letterSpacing: 2.5
         }

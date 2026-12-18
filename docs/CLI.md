@@ -43,7 +43,8 @@ needs for 4.5:1 contrast.
 - **Levels** — the volume, microphone and brightness keys surface threads at the right edge.
 - **Choosing** — the launcher (`SUPER+R`, the apps you start most first) and every hwe picker
   write the query on the line, with the choices below; themes and wallpapers are pictures. The
-  same key pressed again closes it.
+  same key pressed again closes it. In the launcher `=` starts a calculation (`=0xff*2`,
+  `=(1.5+2)^2`); Enter copies the result.
 - **Modes and long work** — while `SUPER+S` holds the number keys, they are spelled out at the
   line's centre; `hwe update` fills a stretch of the line as it goes.
 - **Windows** — a neutral border that dissolves downward and workspaces that dissolve
