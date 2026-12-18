@@ -9,6 +9,8 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+## [3.1.0] — 2026-12-18
+
 ### Added
 
 - **Windows condense out of the fog and dissolve back into it.** A new window fades in
@@ -868,7 +870,8 @@ to it only ship in 2.0.0.
   that environment's uninstaller. If the login screen looks foreign after
   `hwe theme sddm`, look at what is in that directory.
 
-[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.1.0
 [3.0.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.0.0
 [2.2.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v2.2.0
 [2.1.1]: https://github.com/valentinesowl/hyprwe/releases/tag/v2.1.1
