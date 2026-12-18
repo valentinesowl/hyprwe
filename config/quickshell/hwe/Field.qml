@@ -301,18 +301,23 @@ PanelWindow {
     }
 
     // Everything of the mist fades out toward the band: it never lies on the bar,
-    // and the hand-over is a gradient, not a cut (§8.1 — no seam).
+    // and the hand-over is a gradient, not a cut (§8.1 — no seam). The fade is long —
+    // from the band's middle to past the gap: over the 8px gap alone the halo above a
+    // window read as cut off at the band's edge.
     Item {
         id: belowBand
         anchors.fill: parent
         visible: false
         layer.enabled: true
         Rectangle {
+            id: belowGrad
             anchors.fill: parent
+            readonly property real hh: Math.max(1, field.height)
             gradient: Gradient {
                 GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: field.bandH / Math.max(1, field.height); color: "transparent" }
-                GradientStop { position: (field.bandH + field.gapOut) / Math.max(1, field.height); color: "white" }
+                GradientStop { position: field.bandH * 0.4 / belowGrad.hh; color: "transparent" }
+                GradientStop { position: field.bandH / belowGrad.hh; color: Qt.rgba(1, 1, 1, 0.45) }
+                GradientStop { position: (field.bandH + field.gapOut + 10) / belowGrad.hh; color: "white" }
                 GradientStop { position: 1.0; color: "white" }
             }
         }
