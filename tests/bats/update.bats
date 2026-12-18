@@ -190,7 +190,7 @@ run_update_main() {
         _update_refuse_root() { :; }
         for step in _deploy_user_layer _retire_replaced_configs _deploy_configs _link_cli \
                     _update_apply_theme _update_packages _install_fetched_fonts \
-                    shell_ensure _hypr_require_installed _user_layer_lua_preflight; do
+                    shell_ensure _update_login_screen _hypr_require_installed _user_layer_lua_preflight; do
             eval "$step() { echo \"stub:$step\"; }"
         done
         update_main

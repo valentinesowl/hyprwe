@@ -118,6 +118,7 @@ old_clone() {
     assert_success
     [[ "$output" == *"_retire_replaced_configs;"*"_deploy_configs;"* ]]
     [[ "$output" == *"_update_packages;"*"shell_ensure;"* ]]
+    [[ "$output" == *"_update_packages;"*"_update_login_screen ||"* ]]      # SDDM is one of them
 }
 
 # ── shell_ensure ──────────────────────────────────────────────────────────

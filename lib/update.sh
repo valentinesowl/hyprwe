@@ -15,6 +15,7 @@
 #   6. fetch newly-pinned fonts (idempotent: skips what a package already provides)
 #   7. start the desktop shell if the session has none (coming from before the
 #      shell, Quickshell only arrived in step 5)
+#   8. enable the login screen where an earlier install left none (once; sudo)
 #
 # The run is told on the desktop shell's line while it goes: a stretch of light
 # fills step by step ("UPDATE 60%"), and the end is said there too ("updated ·
@@ -126,6 +127,7 @@ EOF
     # The theme step starts the shell — but on a machine coming from before it,
     # Quickshell was only installed a step ago, and Waybar and Mako still run.
     shell_ensure
+    _update_login_screen || warn "the login screen is not set up — see above"
     _update_progress 95
     _warn_no_shell
 

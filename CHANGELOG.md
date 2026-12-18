@@ -37,6 +37,10 @@ the three sources cannot drift apart.
 
 ### Fixed
 
+- **The login screen is enabled on a fresh machine.** systemd answers "not-found" about a
+  missing display manager, and `hwe install` took that for another one and left SDDM off, so
+  the machine booted to a TTY. `hwe update` enables it on a machine left that way — once, so
+  SDDM you disable yourself stays disabled.
 - `hwe install` refused every system whose language is not English: the Hyprland version
   was looked up under its English label in pacman's (and apt's) translated output, so it
   stopped with "Hyprland >= 0.57.0 is required", whether Hyprland was installed or not. A

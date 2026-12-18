@@ -335,6 +335,15 @@ doctor_host() {
                  fail=1 ;;
     esac
 
+    # --- login screen ------------------------------------------------------
+    # Said, not counted as drift: starting from a TTY is a choice. Installs before 3.1
+    # could leave SDDM disabled on a machine that had no display manager.
+    if command -v sddm >/dev/null 2>&1 && ! systemd-detect-virt --quiet 2>/dev/null \
+        && [[ -z "$(_display_manager_unit)" ]]; then
+        warn "no login screen is enabled — this machine boots to a TTY"
+        info "enable it: ${C_BOLD}sudo systemctl enable sddm.service${C_RESET}"
+    fi
+
     # --- Hyprland version and Lua entry points -----------------------------
     local hypr_version generated
     hypr_version="$(_hypr_installed_version || true)"

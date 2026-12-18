@@ -587,6 +587,15 @@ _enable_services() {
     command -v bluetoothctl >/dev/null 2>&1 && run sudo systemctl enable bluetooth.service 2>/dev/null || true
 }
 
+# The display manager this system starts, by its real unit name; empty when there is
+# none. Read from the alias link, not from `systemctl is-enabled`: for a missing unit
+# that prints "not-found", which is not empty.
+_display_manager_unit() {
+    local alias="${HWE_DM_ALIAS:-/etc/systemd/system/display-manager.service}"
+    [[ -e "$alias" ]] || return 0
+    basename "$(readlink -f "$alias")"
+}
+
 # Session entry point. VM/unattended → passwordless tty1 autologin (fast dev
 # loop); bare metal → SDDM greeter launching Hyprland via uwsm.
 _setup_login() {
@@ -603,17 +612,36 @@ _setup_login() {
         /usr/share/wayland-sessions/hyprland-uwsm.desktop
     # Never silently steal an already-configured display manager — let the user
     # decide, so we don't break their current login path.
-    local cur; cur="$(systemctl is-enabled display-manager.service 2>/dev/null || true)"
-    if [[ -n "$cur" && "$cur" != "disabled" ]] && ! systemctl is-enabled sddm.service >/dev/null 2>&1; then
-        warn "another display manager is already enabled — not overriding it"
-        info "to switch:  sudo systemctl disable display-manager.service && sudo systemctl enable sddm.service"
-    else
-        run sudo systemctl enable sddm.service 2>/dev/null || warn "could not enable sddm"
+    local cur; cur="$(_display_manager_unit)"
+    if [[ -n "$cur" && "$cur" != sddm.service ]]; then
+        _hwe_state_set login_screen other
+        warn "another display manager is already enabled ($cur) — not overriding it"
+        info "to switch:  sudo systemctl disable $cur && sudo systemctl enable sddm.service"
+    elif run sudo systemctl enable sddm.service; then
+        _hwe_state_set login_screen sddm
         info "SDDM starts at next boot — your current session is left running"
+    else
+        warn "could not enable sddm — there will be no login screen"
     fi
     # Theme the greeter from the active palette, and make sure ours is the config
     # that wins. Best-effort: a greeter-sync failure must never abort the install.
     "$HWE_ROOT/bin/hwe" theme sddm || warn "could not sync the SDDM greeter theme"
+}
+
+# `hwe update`: give a login screen to a machine an earlier install left without one.
+# Once per machine — the decision is recorded, so SDDM disabled on purpose afterwards
+# stays disabled.
+_update_login_screen() {
+    [[ "${HWE_UNATTENDED:-0}" == 1 ]] && return 0
+    systemd-detect-virt --quiet 2>/dev/null && return 0
+    command -v sddm >/dev/null 2>&1 || return 0
+    [[ -z "$(_hwe_state_get login_screen)" ]] || return 0
+    case "$(_display_manager_unit)" in
+        "")           _setup_login
+                      info "to boot to a TTY instead: sudo systemctl disable sddm.service (updates respect it)" ;;
+        sddm.service) _hwe_state_set login_screen sddm ;;
+        *)            _hwe_state_set login_screen other ;;
+    esac
 }
 
 # Autologin on tty1 + start Hyprland — only inside the VM / unattended runs.
@@ -621,12 +649,9 @@ _setup_login() {
 # actually reached. Only ever called on the VM path — on bare metal the greeter
 # is the intended login route and _setup_login handles it, carefully.
 _autologin_disable_dm() {
-    local unit=""
     # display-manager.service is an alias symlink; disabling the alias is not
     # reliable, so act on the real unit it points at.
-    if [[ -L /etc/systemd/system/display-manager.service ]]; then
-        unit="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)")"
-    fi
+    local unit; unit="$(_display_manager_unit)"
     [[ -n "$unit" ]] || return 0
     systemctl is-enabled "$unit" >/dev/null 2>&1 || return 0
     warn "a display manager ($unit) is enabled in this VM — it would ask for a password"
