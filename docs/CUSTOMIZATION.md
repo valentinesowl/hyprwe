@@ -76,7 +76,8 @@ puts syntax errors on screen, should Hyprland change its grammar.
 
 Proton games, Wine programs and gamescope are recognised by window class, with nothing to
 turn on. In fullscreen they hold off the idle lock (a gamepad does not count as input) and
-get variable refresh if the display has it. Their dialogs and launchers, and Steam's, keep
+get variable refresh if the display has it. `ALT+Tab` leaves one without minimising it: it
+stays fullscreen, on a workspace of its own. Their dialogs and launchers, and Steam's, keep
 the size they ask for; every other window opens tiled.
 
 A native Linux game goes by a class of its own (`hyprctl clients` shows it). To treat it the
@@ -96,7 +97,7 @@ Steam through the game's launch options: `SDL_VIDEODRIVER=x11 %command%`.
 
 `SUPER+T` terminal · `SUPER+N` files · `SUPER+B` browser · `SUPER+R` launcher ·
 `SUPER+Return` answer the notification on screen · `SUPER+SHIFT+N` do not disturb ·
-`SUPER+Q` close · `SUPER+V` floating · `SUPER+F` fullscreen · `SUPER+←↑↓→` focus ·
+`ALT+Tab` last used window (hold `ALT` to go further, `SHIFT` back) · `SUPER+Q` close · `SUPER+V` floating · `SUPER+F` fullscreen · `SUPER+←↑↓→` focus ·
 `SUPER+SHIFT+←↑↓→` move the window · `SUPER+1..0` workspaces · `SUPER+X` scratchpad ·
 `SUPER+S` then `1..9` save session · `SUPER+S` then `SHIFT+1..9` restore session ·
 the band spells out the mode's keys while it lasts; an operation, repeated `SUPER+S`, Escape

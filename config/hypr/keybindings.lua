@@ -69,6 +69,69 @@ for key, direction in pairs(directions) do
     bind("SUPER + CTRL + " .. key, hl.dsp.window.move({ direction = direction }), "Move window " .. direction)
 end
 
+-- ALT + Tab: windows by last use, on any workspace. While Alt is held each Tab goes one
+-- further; `trail` is the order at the first press. Only the window Alt is released on
+-- counts as used, so the order is kept here: focus_history_id counts every one passed.
+-- A fullscreen window in the way moves to an empty workspace as it is: uncovering the
+-- target would take a game out of fullscreen.
+local trail, step, watch
+local used = {} -- addresses, the last used first
+local function mark_used(address)
+    for i, known in ipairs(used) do
+        if known == address then table.remove(used, i) break end
+    end
+    table.insert(used, 1, address)
+end
+hl.on("window.active", function(window)
+    if window and not trail then mark_used("address:" .. window.address) end
+end)
+hl.on("window.close", function(window)
+    for i, known in ipairs(used) do
+        if window and known == "address:" .. window.address then table.remove(used, i) break end
+    end
+end)
+local function recent_windows()
+    local windows, rank = {}, {}
+    for _, window in ipairs(hl.get_windows({ mapped = true })) do
+        if not window.hidden and not (window.workspace and window.workspace.special) then
+            local address = "address:" .. window.address
+            windows[#windows + 1] = address
+            rank[address] = #used + 1 + window.focus_history_id
+        end
+    end
+    for i, address in ipairs(used) do rank[address] = i end
+    table.sort(windows, function(a, b) return rank[a] < rank[b] end)
+    return windows
+end
+-- Polled: Hyprland drops a release bind on Alt once another key came in between.
+local function forget_when_alt_is_up()
+    if hl.is_key_down("Alt_L") or hl.is_key_down("Alt_R") then return end
+    if trail then mark_used(trail[step]) end
+    trail = nil
+    watch:set_enabled(false)
+end
+local function switch_window(direction)
+    local current = hl.get_active_window()
+    local here = current and "address:" .. current.address
+    if not trail then
+        trail = recent_windows()
+        step = trail[1] == here and 1 or 0
+        if watch then watch:set_enabled(true)
+        else watch = hl.timer(forget_when_alt_is_up, { timeout = 30, type = "repeat" }) end
+    end
+    if #trail == 0 then return end
+    step = (step - 1 + direction) % #trail + 1
+    local target = hl.get_window(trail[step])
+    if not target then trail = nil return end
+    if current and current.fullscreen > 0 and here ~= trail[step]
+        and current.workspace.id == target.workspace.id then
+        hl.dispatch(hl.dsp.window.move({ window = here, workspace = "empty", follow = false }))
+    end
+    hl.dispatch(hl.dsp.focus({ window = trail[step] }))
+end
+bind("ALT + Tab", function() switch_window(1) end, "Last used window")
+bind("ALT + SHIFT + Tab", function() switch_window(-1) end, "Window before that")
+
 for workspace = 1, 10 do
     local key = tostring(workspace % 10)
     local target = tostring(workspace)

@@ -9,6 +9,11 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+### Added
+
+- **`ALT+Tab`** goes to the last used window on any workspace; hold `ALT` to go further,
+  with `SHIFT` back. A fullscreen game moves to a workspace of its own, still fullscreen.
+
 ## [3.2.0] — 2026-12-19
 
 ### Added
