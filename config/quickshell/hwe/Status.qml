@@ -6,7 +6,9 @@
 //   Bluetooth    — only with an adapter; clear ink while a device is connected.
 //                  Click: its menu (FogMenu list): on/off, known devices (click:
 //                  connect / disconnect, battery), "Find new devices" (click one to
-//                  pair; it connects once paired), Blueman for the rest. Pairing codes
+//                  pair; it connects once paired), "Forget a device", Blueman for the
+//                  rest. A device paired without a saved key (Blueman's Connect does
+//                  that) links but BlueZ drops its input: it says "pair again". Codes
 //                  are asked by blueman-applet's agent (it stays in the tray).
 //   sound        — scroll: volume ±5%, click: mute      } both surface the right edge
 //   brightness   — scroll: ±5%                          } (Levels.touched)
@@ -74,6 +76,8 @@ Row {
     readonly property int btLinked: !btOn ? 0 : bt.devices.values.filter(d => d.connected).length
     property bool btScanStarted: false     // our search: it stops when the menu closes
     property var btWantLink: ({})          // address → connect as soon as it is paired
+    property bool btForgetting: false      // a click on a known device forgets it
+    function btSearch() { st.btScanStarted = true; st.bt.discovering = true }
     function btName(d) { return d.name || d.deviceName || d.address }
     function btBare(d) { return /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(st.btName(d)) }   // no name yet
     function btItems() {
@@ -86,12 +90,20 @@ Row {
             const known = devs.filter(d => d.paired || d.bonded).sort(byName);
             if (known.length) out.push({ separator: true });
             for (const d of known) {
+                if (st.btForgetting || !d.bonded) {
+                    const again = !st.btForgetting;
+                    out.push({ text: st.btName(d) + (again ? "  ·  pair again" : "  ·  forget"), marked: d.connected, keep: true,
+                               act: () => { st.btForgetting = false; d.forget(); if (again) st.btSearch() } });
+                    continue;
+                }
                 const how = d.state === BluetoothDeviceState.Connecting ? "connecting"
                           : d.state === BluetoothDeviceState.Disconnecting ? "disconnecting"
                           : d.connected && d.batteryAvailable ? Math.round(d.battery > 1 ? d.battery : d.battery * 100) + "%" : "";
                 out.push({ text: st.btName(d) + (how ? "  ·  " + how : ""), marked: d.connected, keep: true,
                            act: () => { if (d.connected) d.disconnect(); else d.connect() } });
             }
+            if (known.length) out.push({ text: st.btForgetting ? "Keep them all" : "Forget a device", keep: true,
+                                         act: () => { st.btForgetting = !st.btForgetting } });
             out.push({ separator: true });
             if (a.discovering) {
                 out.push({ text: "Searching  ·  stop", keep: true, act: () => { a.discovering = false } });
@@ -101,7 +113,7 @@ Row {
                                             st.btWantLink = w; d.trusted = true; d.pair() } });
             } else {
                 out.push({ text: "Find new devices", keep: true,
-                           act: () => { st.btScanStarted = true; a.discovering = true } });
+                           act: () => st.btSearch() });
             }
         }
         out.push({ separator: true });
@@ -112,6 +124,7 @@ Row {
         st.fogMenu.openList(st.btItems, icon.mapToItem(null, icon.width, 0).x, () => {
             if (st.btScanStarted && st.bt) st.bt.discovering = false;
             st.btScanStarted = false;
+            st.btForgetting = false;
         });
     }
     // a device paired from the menu connects at once
