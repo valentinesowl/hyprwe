@@ -14,6 +14,7 @@ the three sources cannot drift apart.
 - **The screen no longer goes black in games.** 3.2.0 turned variable refresh on for
   fullscreen games, and some monitors lose the picture with it when frames come slowly: in a
   cutscene, or while settings are applied. It is off by default again.
+- **Steam's main window stays tiled.** Since 3.2.0 it could end up floating over the others.
 
 ## [3.3.0] — 2026-12-19
 

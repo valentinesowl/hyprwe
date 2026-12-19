@@ -5,6 +5,9 @@ local games = "steam_app_.*|gamescope|.+[.]exe"
 -- Everything opens tiled, except Steam and games: their launchers, dialogs and
 -- fixed-size windows break when stretched, so they keep the size they ask for.
 hl.window_rule({ match = { class = "negative:^(steam|" .. games .. ")$" }, tile = true })
+-- Steam's main window is tiled all the same. It maps itself anew now and then, and a
+-- moment of fixed size is enough to float it for good; max_size overrides that hint.
+hl.window_rule({ match = { class = "^(steam)$", title = "^(Steam)$" }, tile = true, max_size = "99999 99999" })
 hl.window_rule({ match = { class = "^(kitty)$" }, suppress_event = "maximize" })
 hl.window_rule({ match = { class = "^(xdg-desktop-portal-gtk)$" }, no_initial_focus = true })
 hl.window_rule({

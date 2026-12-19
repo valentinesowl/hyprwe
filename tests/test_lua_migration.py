@@ -37,6 +37,7 @@ def test_sdl_prefers_wayland_and_falls_back_to_x11(repo):
 def test_windows_open_tiled_and_kitty_does_not_maximize(repo):
     rules = (repo / "config/hypr/windowrules.lua").read_text()
     assert 'match = { class = "negative:^(steam|" .. games .. ")$" }, tile = true' in rules
+    assert 'title = "^(Steam)$" }, tile = true, max_size = "99999 99999"' in rules
     assert 'hl.window_rule({ match = { class = "^(kitty)$" }, suppress_event = "maximize" })' in rules
     assert "float = true" not in rules
 

@@ -77,7 +77,7 @@ puts syntax errors on screen, should Hyprland change its grammar.
 Proton games, Wine programs and gamescope are recognised by window class, with nothing to
 turn on. In fullscreen they hold off the idle lock (a gamepad does not count as input).
 `ALT+Tab` leaves one without minimising it: it stays fullscreen, on a workspace of its own. Their dialogs and launchers, and Steam's, keep
-the size they ask for; every other window opens tiled.
+the size they ask for; every other window, Steam's main one included, opens tiled.
 
 A native Linux game goes by a class of its own (`hyprctl clients` shows it). To treat it the
 same way, add to `~/.config/hwe/hypr.lua`:
