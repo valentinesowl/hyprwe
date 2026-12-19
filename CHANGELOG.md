@@ -23,6 +23,8 @@ the three sources cannot drift apart.
   gamescope and Steam now hold it off.
 - **Dialogs and launchers of Steam and games keep their own size** instead of being stretched
   into a tile. Windowed games are no longer see-through.
+- **SDL games built without Wayland start.** They were told to use Wayland only and failed;
+  now they fall back to X11, and the rest still open on Wayland.
 
 ## [3.1.0] — 2026-12-18
 

@@ -84,6 +84,10 @@ hl.window_rule({ match = { class = "^(factorio)$" }, content = "game", idle_inhi
 hl.config({ misc = { vrr = 0 } })
 ```
 
+Игры на SDL открываются через Wayland, а если не могут, сами переходят на X11. Игра со своей
+SDL старше 2.0.16 (2021 год) может остановиться с ошибкой `wayland,x11 not available`; назови
+ей драйвер явно, в Steam это параметры запуска игры: `SDL_VIDEODRIVER=x11 %command%`.
+
 ## Основные бинды
 
 `SUPER+T` терминал · `SUPER+N` файлы · `SUPER+B` браузер · `SUPER+R` лаунчер ·

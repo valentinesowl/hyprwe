@@ -29,6 +29,11 @@ def test_software_gl_is_scoped_to_virtual_machines(repo):
     assert text.index("systemd-detect-virt") < text.index("for name, value in pairs(variables)")
 
 
+def test_sdl_prefers_wayland_and_falls_back_to_x11(repo):
+    text = (repo / "config/hypr/environment.lua").read_text()
+    assert 'SDL_VIDEODRIVER = "wayland,x11"' in text
+
+
 def test_windows_open_tiled_and_kitty_does_not_maximize(repo):
     rules = (repo / "config/hypr/windowrules.lua").read_text()
     assert 'match = { class = "negative:^(steam|" .. games .. ")$" }, tile = true' in rules

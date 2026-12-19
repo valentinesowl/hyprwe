@@ -88,6 +88,10 @@ hl.window_rule({ match = { class = "^(factorio)$" }, content = "game", idle_inhi
 hl.config({ misc = { vrr = 0 } })
 ```
 
+SDL games open on Wayland and fall back to X11 by themselves. One that carries an SDL older
+than 2.0.16 (2021) may stop with `wayland,x11 not available`; give it the driver by name, in
+Steam through the game's launch options: `SDL_VIDEODRIVER=x11 %command%`.
+
 ## Main keybindings
 
 `SUPER+T` terminal · `SUPER+N` files · `SUPER+B` browser · `SUPER+R` launcher ·
