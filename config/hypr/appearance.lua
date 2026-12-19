@@ -32,6 +32,9 @@ hl.config({
         disable_splash_rendering = true,
         force_default_wallpaper = 0,
         disable_watchdog_warning = true,
+        -- Variable refresh only for fullscreen games and video: on the desktop it makes
+        -- some panels flicker. No effect on a display without it.
+        vrr = 3,
     },
 })
 

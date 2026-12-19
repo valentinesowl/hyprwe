@@ -64,13 +64,29 @@ The entry point is `config/hypr/hyprland.lua`, which requires each module separa
 | `theme.lua` | **generated** — the fog's border, geometry, opacity, animations |
 | `input.lua` | keyboard (us/ru), touchpad, gestures |
 | `keybindings.lua` | described keybinds |
-| `windowrules.lua` | window rules |
+| `windowrules.lua` | window rules, games among them |
 | `session-layout.lua` | Lua layout provider for exact session restore |
 | `autostart.lua` | one `hyprland.start` handler for session programs, the desktop shell among them |
 
 Last of all, `~/.config/hwe/hypr.lua` overrides everything above it. `hypridle.conf` handles
 idle → lock/DPMS, and `hyprlock.conf` is generated. On every login `hwe checkconfig --notify`
 puts syntax errors on screen, should Hyprland change its grammar.
+
+### Games
+
+Proton games, Wine programs and gamescope are recognised by window class, with nothing to
+turn on. In fullscreen they hold off the idle lock (a gamepad does not count as input) and
+get variable refresh if the display has it. Their dialogs and launchers, and Steam's, keep
+the size they ask for; every other window opens tiled.
+
+A native Linux game goes by a class of its own (`hyprctl clients` shows it). To treat it the
+same way, or to turn variable refresh off if your display flickers, add to
+`~/.config/hwe/hypr.lua`:
+
+```lua
+hl.window_rule({ match = { class = "^(factorio)$" }, content = "game", idle_inhibit = "fullscreen" })
+hl.config({ misc = { vrr = 0 } })
+```
 
 ## Main keybindings
 

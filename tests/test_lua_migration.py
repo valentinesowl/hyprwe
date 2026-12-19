@@ -1,4 +1,6 @@
 """Static guards for the Hyprland 0.57 Lua migration."""
+import re
+
 import pytest
 
 
@@ -29,9 +31,26 @@ def test_software_gl_is_scoped_to_virtual_machines(repo):
 
 def test_windows_open_tiled_and_kitty_does_not_maximize(repo):
     rules = (repo / "config/hypr/windowrules.lua").read_text()
-    assert 'hl.window_rule({ match = { class = ".*" }, tile = true })' in rules
+    assert 'match = { class = "negative:^(steam|" .. games .. ")$" }, tile = true' in rules
     assert 'hl.window_rule({ match = { class = "^(kitty)$" }, suppress_event = "maximize" })' in rules
     assert "float = true" not in rules
+
+
+def test_games_are_told_from_ordinary_windows(repo):
+    rules = (repo / "config/hypr/windowrules.lua").read_text()
+    games = re.search(r'^local games = "(.+)"$', rules, re.M).group(1)
+    for cls in ("steam_app_2694490", "steam_app_default", "gamescope", "launcher.exe"):
+        assert re.fullmatch(games, cls)
+    for cls in ("kitty", "firefox", "steam", "com.microsoft.VSCode"):
+        assert not re.fullmatch(games, cls)
+
+
+def test_a_fullscreen_game_holds_off_the_lock_and_gets_variable_refresh(repo):
+    rules = (repo / "config/hypr/windowrules.lua").read_text()
+    assert 'match = { class = "^(steam|" .. games .. ")$" }, idle_inhibit = "fullscreen"' in rules
+    # misc.vrr = 3 acts only on windows whose content is a game or a video.
+    assert 'content = "game"' in rules
+    assert "vrr = 3," in (repo / "config/hypr/appearance.lua").read_text()
 
 
 def test_autostart_runs_only_from_the_start_event(repo):

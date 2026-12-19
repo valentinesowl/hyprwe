@@ -13,6 +13,16 @@ the three sources cannot drift apart.
 
 - **yay comes with hyprwe.** `hwe install` sets up the AUR helper on Arch, and `hwe update`
   offers it on a machine that has none. A paru you already use is kept and used instead.
+- **Variable refresh for fullscreen games and video**, on displays that have it. The desktop
+  keeps a fixed rate, where some panels would flicker.
+
+### Fixed
+
+- **The screen no longer locks in the middle of a game.** A gamepad does not count as input,
+  so the idle lock came after five minutes of play. Fullscreen Proton and Wine games,
+  gamescope and Steam now hold it off.
+- **Dialogs and launchers of Steam and games keep their own size** instead of being stretched
+  into a tile. Windowed games are no longer see-through.
 
 ## [3.1.0] — 2026-12-18
 
