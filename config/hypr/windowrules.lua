@@ -13,6 +13,5 @@ hl.window_rule({
 })
 -- A gamepad is not input to the idle timer: without this the screen locks mid-game.
 hl.window_rule({ match = { class = "^(steam|" .. games .. ")$" }, idle_inhibit = "fullscreen" })
--- `content` lets misc.vrr (appearance.lua) tell a game from a fullscreen terminal;
--- a windowed game is not see-through like the theme's other windows.
-hl.window_rule({ match = { class = "^(" .. games .. ")$" }, content = "game", opacity = "1.0 1.0 1.0" })
+-- A windowed game is not see-through like the theme's other windows.
+hl.window_rule({ match = { class = "^(" .. games .. ")$" }, opacity = "1.0 1.0 1.0" })

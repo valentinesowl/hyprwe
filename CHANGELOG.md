@@ -9,6 +9,12 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The screen no longer goes black in games.** 3.2.0 turned variable refresh on for
+  fullscreen games, and some monitors lose the picture with it when frames come slowly: in a
+  cutscene, or while settings are applied. It is off by default again.
+
 ## [3.3.0] — 2026-12-19
 
 ### Added

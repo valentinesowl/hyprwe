@@ -50,12 +50,17 @@ def test_games_are_told_from_ordinary_windows(repo):
         assert not re.fullmatch(games, cls)
 
 
-def test_a_fullscreen_game_holds_off_the_lock_and_gets_variable_refresh(repo):
+def test_a_fullscreen_game_holds_off_the_lock(repo):
     rules = (repo / "config/hypr/windowrules.lua").read_text()
     assert 'match = { class = "^(steam|" .. games .. ")$" }, idle_inhibit = "fullscreen"' in rules
-    # misc.vrr = 3 acts only on windows whose content is a game or a video.
-    assert 'content = "game"' in rules
-    assert "vrr = 3," in (repo / "config/hypr/appearance.lua").read_text()
+
+
+def test_variable_refresh_stays_off_by_default(repo):
+    # Seen on an ASUS VG32VQR with NVIDIA: black through a cutscene that was being drawn,
+    # back as soon as vrr was set to 0.
+    for module in ("appearance", "windowrules", "monitors"):
+        text = (repo / f"config/hypr/{module}.lua").read_text()
+        assert "vrr" not in text and "content =" not in text
 
 
 def test_autostart_runs_only_from_the_start_event(repo):

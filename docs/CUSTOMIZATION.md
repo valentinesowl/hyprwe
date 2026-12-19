@@ -75,19 +75,20 @@ puts syntax errors on screen, should Hyprland change its grammar.
 ### Games
 
 Proton games, Wine programs and gamescope are recognised by window class, with nothing to
-turn on. In fullscreen they hold off the idle lock (a gamepad does not count as input) and
-get variable refresh if the display has it. `ALT+Tab` leaves one without minimising it: it
-stays fullscreen, on a workspace of its own. Their dialogs and launchers, and Steam's, keep
+turn on. In fullscreen they hold off the idle lock (a gamepad does not count as input).
+`ALT+Tab` leaves one without minimising it: it stays fullscreen, on a workspace of its own. Their dialogs and launchers, and Steam's, keep
 the size they ask for; every other window opens tiled.
 
 A native Linux game goes by a class of its own (`hyprctl clients` shows it). To treat it the
-same way, or to turn variable refresh off if your display flickers, add to
-`~/.config/hwe/hypr.lua`:
+same way, add to `~/.config/hwe/hypr.lua`:
 
 ```lua
-hl.window_rule({ match = { class = "^(factorio)$" }, content = "game", idle_inhibit = "fullscreen" })
-hl.config({ misc = { vrr = 0 } })
+hl.window_rule({ match = { class = "^(factorio)$" }, idle_inhibit = "fullscreen" })
 ```
+
+Variable refresh is off: with it some monitors flicker, or go black when frames come slowly, as
+in a cutscene. To try it on fullscreen windows, add `hl.config({ misc = { vrr = 2 } })` to the
+same file; if the screen goes black, take the line out again.
 
 SDL games open on Wayland and fall back to X11 by themselves. One that carries an SDL older
 than 2.0.16 (2021) may stop with `wayland,x11 not available`; give it the driver by name, in
