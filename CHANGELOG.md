@@ -9,6 +9,8 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+## [3.3.0] — 2026-12-19
+
 ### Added
 
 - **`ALT+Tab`** goes to the last used window on any workspace; hold `ALT` to go further,
@@ -896,7 +898,8 @@ to it only ship in 2.0.0.
   that environment's uninstaller. If the login screen looks foreign after
   `hwe theme sddm`, look at what is in that directory.
 
-[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.3.0...HEAD
+[3.3.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.3.0
 [3.2.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.2.0
 [3.1.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.1.0
 [3.0.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.0.0
