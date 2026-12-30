@@ -17,9 +17,12 @@
 [Установка](#установка) · [Попробовать в VM](#попробовать-в-vm) · [Документация](#документация)
 
 <p align="center">
-  <a href="assets/demo.mp4?raw=true"><img src="assets/hero.png" alt="Выбор темы Void на фоне Млечного Пути с лентой обоев" width="100%"></a>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero.png">
+    <img src="assets/demo.webp" alt="Демо hyprwe — выбор тем и обоев, подсветка активного окна и командный центр" width="100%">
+  </picture>
   <br>
-  <strong><a href="assets/demo.mp4?raw=true">▶ Смотреть демо</a></strong> · 44 с · 1080p · <a href="assets/screenshots/README.md">18 скриншотов</a>
+  <strong><a href="assets/demo.mp4?raw=true">Скачать демо</a></strong> · 44 с · MP4 · 1080p · <a href="assets/screenshots/README.md">18 скриншотов</a> · <a href="assets/hero.png">Обложка Void</a>
 </p>
 
 ## Двенадцать тем

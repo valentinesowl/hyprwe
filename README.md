@@ -17,9 +17,12 @@ Try the whole desktop in a disposable VM before installing it on your machine.
 [Install](#install) · [Try in a VM](#try-in-a-vm) · [Documentation](#documentation)
 
 <p align="center">
-  <a href="assets/demo.mp4?raw=true"><img src="assets/hero.png" alt="Full-screen Void theme picker with the Milky Way and a strip of wallpapers" width="100%"></a>
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/hero.png">
+    <img src="assets/demo.webp" alt="hyprwe demo showing theme and wallpaper selection, focus lighting and the command center" width="100%">
+  </picture>
   <br>
-  <strong><a href="assets/demo.mp4?raw=true">▶ Watch the demo</a></strong> · 44 s · 1080p · <a href="assets/screenshots/README.md">18 screenshots</a>
+  <strong><a href="assets/demo.mp4?raw=true">Download demo</a></strong> · 44 s · MP4 · 1080p · <a href="assets/screenshots/README.md">18 screenshots</a> · <a href="assets/hero.png">Void cover</a>
 </p>
 
 ## Twelve themes
