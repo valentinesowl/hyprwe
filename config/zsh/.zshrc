@@ -67,6 +67,7 @@ elif command -v batcat >/dev/null; then
 fi
 command -v fd >/dev/null || { command -v fdfind >/dev/null && alias fd='fdfind'; }
 alias grep='grep --color=auto'
+alias xcp='wl-copy'
 alias ..='cd ..'
 alias ...='cd ../..'
 
