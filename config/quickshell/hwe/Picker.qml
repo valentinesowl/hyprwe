@@ -59,7 +59,8 @@ PanelWindow {
     readonly property bool hasList: spec.list !== false
     readonly property bool hasInput: spec.input !== false
     readonly property string look: spec.look || "list"
-    readonly property bool grid: (look === "themes" || look === "walls") && items.some(i => i.icon)
+    readonly property bool scenic: look === "themes" && items.some(i => i.scene)
+    readonly property bool grid: !scenic && (look === "themes" || look === "walls") && items.some(i => i.icon)
     readonly property bool wide: look === "keys" || look === "report"
     readonly property real listW: wide ? 880 : mode === "drun" ? 460 : look === "clip" ? 640 : 560
     readonly property int maxRows: wide ? 18 : 10
@@ -87,6 +88,10 @@ PanelWindow {
             return;
         }
         handOff.stop();
+        if (stageLoader.item) {
+            stageLoader.item.choices = {};
+            stageLoader.item.effects = true;
+        }
         spec = s;
         mode = s.mode || "dmenu";
         replyPath = s.reply || "";
@@ -98,7 +103,7 @@ PanelWindow {
             const cur = !!it.current;                       // the current one: a quiet dot
             const shown = shownText(it.text);
             return { text: shown, raw: it.text, current: cur,
-                     sub: "", icon: it.icon || "", idx: i,
+                     scene: it.scene || null, sub: "", icon: it.icon || "", idx: i,
                      hay: (it.text + " " + shown + " " + (it.meta || "")).toLowerCase() };
         });
         input.text = "";
@@ -225,6 +230,11 @@ PanelWindow {
 
     function move(d) {
         if (!shownItems.length) return;
+        if (scenic) {
+            const n = shownItems.length;
+            sel = (sel + d % n + n) % n;
+            return;
+        }
         sel = Math.max(0, Math.min(shownItems.length - 1, sel + d));
         if (view.item) view.item.positionViewAtIndex(sel, ListView.Contain);
     }
@@ -237,6 +247,10 @@ PanelWindow {
         }
         if (it.calc) { Quickshell.execDetached(["wl-copy", "--", it.raw]); answer(0, ""); return }
         if (mode === "drun") { launch(it.entry); answer(0, ""); return }
+        if (scenic && stageLoader.item?.walls.length) {
+            answer(0, it.idx + ":" + stageLoader.item.picture);
+            return;
+        }
         answer(0, spec.index ? String(it.idx) : it.raw);
     }
     function launch(e) {
@@ -269,6 +283,7 @@ PanelWindow {
     // ───────────────────────── the fog: a little over everything, dense under the words
     Rectangle {
         anchors.fill: parent
+        visible: !pk.scenic
         color: pk.rgba(pk.theme.bgDark, 0.28)
         opacity: pk.fade
     }
@@ -287,6 +302,7 @@ PanelWindow {
     ShaderEffect {                       // under the message and the list
         anchors.fill: parent
         opacity: pk.fade
+        visible: !pk.scenic
         readonly property real h: body.height
         property vector2d sizev: Qt.vector2d(width, height)
         property vector2d centerv: Qt.vector2d(width / 2, body.y + h / 2)
@@ -305,6 +321,15 @@ PanelWindow {
         onWheel: (e) => pk.move((e.angleDelta.y > 0 ? -1 : 1) * (pk.grid ? view.cols : 1))   // pictures: a row
     }
 
+    Loader {
+        id: stageLoader
+        anchors.fill: parent
+        anchors.topMargin: pk.bandH
+        active: pk.scenic && pk.visible
+        opacity: pk.fade
+        sourceComponent: ThemeStage { picker: pk }
+    }
+
     // ───────────────────────── the query, on the line
     Row {
         id: query
@@ -316,9 +341,12 @@ PanelWindow {
             id: promptText
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
-            text: (pk.calcMode ? "calc" : pk.spec.prompt || (pk.mode === "drun" ? "apps" : "")).toUpperCase()
-            color: pk.theme.fgDim
-            font.family: pk.theme.family; font.pixelSize: 10; font.letterSpacing: 2.5
+            text: pk.calcMode ? "Calc" : pk.spec.prompt || (pk.mode === "drun" ? "Apps" : "")
+            textFormat: Text.PlainText
+            width: Math.min(implicitWidth, pk.width * 0.45)
+            elide: Text.ElideRight
+            color: pk.theme.heading ? pk.theme.fgBright : pk.theme.fgDim
+            font: pk.theme.promptFont
         }
         Item {                            // stays visible even without input: it holds the keys
             anchors.verticalCenter: parent.verticalCenter
@@ -357,6 +385,15 @@ PanelWindow {
                     else if (k === Qt.Key_Up || k === Qt.Key_Backtab) { pk.move(pk.grid && k === Qt.Key_Up ? -view.cols : -1); e.accepted = true }
                     else if (k === Qt.Key_PageDown) { pk.move(pk.maxRows); e.accepted = true }
                     else if (k === Qt.Key_PageUp) { pk.move(-pk.maxRows); e.accepted = true }
+                    else if (pk.scenic && stageLoader.item && (k === Qt.Key_Left || k === Qt.Key_Right)
+                             && (!input.text || (e.modifiers & Qt.AltModifier))) {
+                        stageLoader.item.stepWall(k === Qt.Key_Right ? 1 : -1);
+                        e.accepted = true;
+                    }
+                    else if (pk.scenic && stageLoader.item && k === Qt.Key_A && (e.modifiers & Qt.AltModifier)) {
+                        stageLoader.item.effects = !stageLoader.item.effects;
+                        e.accepted = true;
+                    }
                     else if (pk.grid && k === Qt.Key_Right && input.text === "") { pk.move(1); e.accepted = true }
                     else if (pk.grid && k === Qt.Key_Left && input.text === "") { pk.move(-1); e.accepted = true }
                 }
@@ -371,6 +408,7 @@ PanelWindow {
     // ───────────────────────── message + list
     Column {
         id: body
+        visible: !pk.scenic
         anchors.horizontalCenter: parent.horizontalCenter
         y: pk.bandH + 16
         width: pk.grid ? view.width : pk.listW
@@ -401,7 +439,7 @@ PanelWindow {
         Loader {
             id: view
             anchors.horizontalCenter: parent.horizontalCenter
-            active: pk.hasList
+            active: pk.hasList && !pk.scenic
             // pictures keep their shape: theme previews are square, wallpapers 16:9
             readonly property bool square: pk.look === "themes"
             readonly property real picW: square ? 150 : 216

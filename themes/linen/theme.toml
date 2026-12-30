@@ -44,11 +44,12 @@ border = "#c4bda8"
 urgent = "#7c322b"
 
 [params]
+atmosphere    = "linen"
 scheme        = "light"
 font          = "JetBrainsMono Nerd Font"
-rounding      = 10
+rounding      = 8
 gaps_in       = 5
-gaps_out      = 12
+gaps_out      = 8
 border_size   = 1
 # A dim light theme wants to stay fairly solid — heavy glass over a warm wall
 # reads as muddy, not frosted.

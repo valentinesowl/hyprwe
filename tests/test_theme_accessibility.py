@@ -92,3 +92,11 @@ def test_builtin_feedback_uses_english_and_the_shells_notifications(repo):
     for text in (checkconfig, welcome, record):
         assert "hyprctl notify" not in text
         assert "notify " in text
+
+
+@pytest.mark.parametrize("theme_path", theme_paths(), ids=theme_ids())
+def test_shipped_moods_keep_void_geometry(theme_path, repo):
+    params = _theme(theme_path)["params"]
+    assert (params["rounding"], params["gaps_in"], params["gaps_out"]) == (8, 5, 8)
+    assert params["atmosphere"] == theme_path.parent.name
+    assert f'{params["atmosphere"]}:' in _qml(repo, "Atmosphere.js")

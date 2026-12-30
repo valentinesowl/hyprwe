@@ -11,6 +11,7 @@ comes back through a FIFO the shell writes once the user has chosen.
 
     --look      list (default) · report (wide, read-only) · keys (wide, no query)
                 · clip (wider; cliphist ids hidden) · themes / walls (pictures)
+    --scene     directory and wallpapers per theme, answer with row:wallpaper indices
     --index     print the chosen row's number instead of its text
     --selected  the row the choice starts on
     --current   the row that is the current one (a quiet dot; the choice starts there)
@@ -28,11 +29,14 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import select
 import signal
 import subprocess
 import sys
 import tempfile
+import tomllib
+from pathlib import Path
 
 SEP = "\x1f"
 LOOKS = ("list", "report", "keys", "clip", "themes", "walls")
@@ -111,6 +115,28 @@ def parse_rows(raw: str) -> list[dict]:
 
 
 def build_spec(args: argparse.Namespace, rows: list[dict]) -> dict:
+    if args.scene:
+        # Older callers have only a preview icon. Keep that protocol usable
+        # during an upgrade and for ordinary, non-theme menus.
+        if args.look != "themes" or not args.index or len(args.scene) != len(rows):
+            raise ValueError("theme scenes require one catalogue entry per indexed theme")
+        for row, (directory, *walls) in zip(rows, args.scene, strict=True):
+            try:
+                with (Path(directory) / "theme.toml").open("rb") as handle:
+                    theme = tomllib.load(handle)
+            except (OSError, ValueError):
+                continue
+            params = theme.get("params", {})
+            if not isinstance(params, dict) or not isinstance(theme.get("sem"), dict):
+                continue
+            mood = params.get("atmosphere")
+            row["scene"] = {
+                "sem": {k: v for k, v in theme["sem"].items() if isinstance(v, str)
+                        and re.fullmatch(r"#[a-fA-F0-9]{6}", v)},
+                "atmosphere": mood if isinstance(mood, str) else "off",
+                "motion": params.get("anim_speed", 1) != 0,
+                "walls": walls,
+            }
     if args.current is not None and 0 <= args.current < len(rows):
         rows[args.current]["current"] = True
     return {
@@ -135,6 +161,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     ap.add_argument("--mesg", default="")
     ap.add_argument("--warn", action="store_true")
     ap.add_argument("--look", choices=LOOKS, default="list")
+    ap.add_argument("--scene", action="append", nargs="+", metavar="PATH",
+                    help="theme directory followed by its wallpapers, initial choice first")
     ap.add_argument("--index", action="store_true")
     ap.add_argument("--selected", type=int)
     ap.add_argument("--current", type=int)
@@ -148,7 +176,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     rows = [] if args.no_list else parse_rows(sys.stdin.buffer.read().decode("utf-8", "replace"))
-    spec = build_spec(args, rows)
+    try:
+        spec = build_spec(args, rows)
+    except ValueError as exc:
+        sys.stderr.write(f"hwe: {exc}\n")
+        return 2
 
     if ipc("ping") != 0:
         sys.stderr.write("hwe: the desktop shell is not running — start it: hwe shell start\n")

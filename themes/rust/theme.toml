@@ -35,18 +35,19 @@ border = "#493225"
 urgent = "#e05d45"
 
 [params]
+atmosphere    = "rust"
 scheme        = "dark"
-font          = "IntoneMono Nerd Font"
-rounding      = 4
+font          = "BlexMono Nerd Font"
+rounding      = 8
 gaps_in       = 5
-gaps_out      = 10
+gaps_out      = 8
 border_size   = 1
 opacity       = 0.90
 blur_passes   = 2
 blur_size     = 4
 
 [font]
-family          = "IntoneMono Nerd Font"
+family          = "BlexMono Nerd Font"
 icon_family     = "Symbols Nerd Font Mono"
 fallback_family = "JetBrains Mono"
 ui_family       = "Noto Sans"

@@ -109,14 +109,15 @@ PY
 # row's number, so a label never has to round-trip. Enter applies; Escape cancels.
 theme_pick() {
     need python3 python-jinja || return 1
-    local cur name label icon mesg choice
-    local -a names=() rows=()
-    cur="$(_theme_current)"; cur="${cur:-none}"
+    local cur name label icon mesg choice dir first p
+    local -a names=() rows=() scenes=() walls=() starts=() counts=()
+    cur="$(_theme_current peek)"; cur="${cur:-none}"
     local current=-1 i=0 cur_label=""
     while IFS= read -r name; do
         label="$(_theme_display_name "$name")"
         [[ "$name" == "$cur" ]] && { current=$i; cur_label="$label"; }
-        icon="$(_theme_dir "$name" 2>/dev/null)/preview.png"
+        dir="$(_theme_dir "$name")"
+        icon="$dir/preview.png"
         if [[ ! -f "$icon" ]]; then
             icon="$HWE_CACHE/theme-previews/$name.png"
             mkdir -p "${icon%/*}" && command -v magick >/dev/null 2>&1 \
@@ -129,14 +130,36 @@ theme_pick() {
         else
             rows+=("$label · no preview")
         fi
+        # Snapshot the very same candidates as wall pick. The shell can only
+        # return indices into this snapshot, never a path for us to install.
+        first="$(_wall_default "$name" peek)"
+        starts+=("${#walls[@]}")
+        scenes+=(--scene "$dir")
+        if [[ -f "$first" ]]; then walls+=("$first"); scenes+=("$first"); fi
+        while IFS= read -r p; do
+            [[ -f "$p" && ! "$p" -ef "$first" ]] || continue
+            if [[ "${p,,}" == *.gif ]] && ! command -v awww >/dev/null 2>&1; then continue; fi
+            walls+=("$p")
+            scenes+=("$p")
+        done < <(_wall_candidates "$name")
+        counts+=("$((${#walls[@]} - starts[i]))")
         i=$((i + 1))
     done < <(theme_names)
     mesg="Enter apply · Esc cancel"
     [[ -n "$cur_label" ]] && mesg="$cur_label · $mesg"
     local -a args=(--index --look themes --prompt "Theme" --mesg "$mesg")
     [[ $current -ge 0 ]] && args+=(--current "$current")
-    choice="$(printf '%s\n' "${rows[@]}" | pick "${args[@]}")" || return 0
-    if [[ "$choice" =~ ^[0-9]+$ ]] && (( choice < ${#names[@]} )); then
+    choice="$(printf '%s\n' "${rows[@]}" | pick "${args[@]}" "${scenes[@]}")" || return 0
+    if [[ "$choice" =~ ^([0-9]{1,8}):([0-9]{1,8})$ ]]; then
+        local row=$((10#${BASH_REMATCH[1]})) wall=$((10#${BASH_REMATCH[2]}))
+        if (( row < ${#names[@]} && wall < counts[row] )); then
+            p="${walls[starts[row] + wall]}"
+            [[ -f "$p" ]] || { err "wallpaper disappeared: $p"; return 1; }
+            theme_apply "${names[row]}" "$p"
+            return
+        fi
+    elif [[ "$choice" =~ ^[0-9]{1,8}$ ]] && (( 10#$choice < ${#names[@]} )); then
+        choice=$((10#$choice))
         theme_apply "${names[$choice]}"
         return
     fi
@@ -273,10 +296,13 @@ theme_apply() {
     _theme_kvantum || true
     local partial=0
     # The theme itself is valid even if a cosmetic daemon refuses a live reload.
-    _wall_activate "$(_wall_default "$name")" || {
+    local chosen_wall="${2:-}"
+    if _wall_activate "${chosen_wall:-$(_wall_default "$name")}"; then
+        if [[ -n "$chosen_wall" ]]; then _wall_remember "$name" "$chosen_wall"; fi
+    else
         partial=1
         warn "wallpaper did not reload — run 'hwe wall restore'"
-    }
+    fi
     # Manual SDDM sync is an expected follow-up, not a partial theme failure.
     local sddm_pending=0
     _sddm_refresh_if_free "$name" || sddm_pending=1

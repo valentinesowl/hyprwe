@@ -113,13 +113,15 @@ down to a single `theme.toml`.
 ```bash
 hwe theme list                # available themes (the current one is marked *)
 hwe theme apply mocha         # render + deploy + live reload of every component
-hwe theme pick                # a gallery of previews (SUPER+SHIFT+T)
+hwe theme pick                # full-screen theme and wallpaper picker (SUPER+SHIFT+T)
 hwe theme validate <name>     # check a theme against the contract
 ```
 
-The picker shows all twelve themes at once, as square cards in two rows of six. **Enter**
-applies the selected theme, and **Escape** cancels without changing anything. Custom themes
-without `preview.png` get a cached generated card, with a text fallback if generation fails.
+**Super+Shift+T** opens the full-screen preview. Use **↑/↓** to browse themes and
+**←/→** to browse each theme’s wallpapers, starting with its last selection. Type
+to search and use **Alt+←/→** to change pictures while editing a query. **Alt+A**
+toggles lighting in the preview only. **Enter** applies the theme and wallpaper
+together. **Esc** cancels without changing either.
 
 The separate `[font]` table defines the family and sizes, with fallback defaults.
 `theme apply` renders colours into Hyprland, the desktop shell, Kitty, GTK 3/4, Kvantum,
@@ -172,7 +174,7 @@ just test       # tests only: pytest + bats
 just lint       # shellcheck over every script
 just fmt        # shfmt (4 spaces; not a gate)
 just walls      # regenerate wallpapers
-just previews   # regenerate theme previews
+just previews   # regenerate standalone theme cards
 just gallery    # rebuild assets/themes.png and assets/social-preview.png
 ```
 

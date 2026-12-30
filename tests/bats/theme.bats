@@ -364,7 +364,7 @@ hwe_theme_pick() {
             [[ -n "$PICK_CHOICE" ]] || return 1
             printf "%s\n" "$PICK_CHOICE"
         }
-        theme_apply() { printf "apply:%s\n" "$1"; }
+        theme_apply() { printf "apply:%s\n" "$@"; }
         notify() { :; }
         theme_pick
     '
@@ -507,4 +507,43 @@ kvantum_with_scheme() {
     assert_output --partial "notify:success|Theme 'alpha' applied"
     assert_output --partial "hwe theme sddm"
     refute_output --partial "applied with warnings"
+}
+
+@test "theme picker resolves a pair within the selected theme and never crosses rows" {
+    local dir wall
+    fixture_theme alpha
+    dir="$(fixture_theme beta)"
+    mkdir -p "$dir/wallpapers"
+    wall="$dir/wallpapers/Blue #1.jpg"
+    touch "$HWE_THEMES/alpha/wallpaper.png" "$dir/wallpaper.png" "$wall"
+    export PICK_INPUT="$BATS_TEST_TMPDIR/input" PICK_ARGS="$BATS_TEST_TMPDIR/args"
+    export PICK_CHOICE="1:1"
+    run hwe_theme_pick
+    assert_success
+    assert_line "apply:beta"
+    assert_line "apply:$wall"
+    for PICK_CHOICE in '0:1' '1:2' '2:0' '1:-1' '1:/tmp/unlisted'; do
+        run hwe_theme_pick
+        assert_failure
+        refute_output --partial 'apply:'
+    done
+}
+
+@test "theme picker starts on the remembered photo without migrating markers on cancel" {
+    local dir wall
+    dir="$(fixture_theme alpha)"
+    mkdir -p "$dir/wallpapers"
+    wall="$dir/wallpapers/saved.jpg"
+    touch "$dir/wallpaper.png" "$wall"
+    echo alpha > "$HWE_THEMES/.current"
+    echo "$wall" > "$dir/.current_wallpaper"
+    export PICK_INPUT="$BATS_TEST_TMPDIR/input" PICK_ARGS="$BATS_TEST_TMPDIR/args"
+    export PICK_CHOICE=""
+    run hwe_theme_pick
+    assert_success
+    assert_output ""
+    [[ ! -e "$HWE_USER_CONFIG/themes/.current" ]]
+    [[ ! -e "$HWE_USER_CONFIG/themes/alpha/wallpapers/.current_wallpaper" ]]
+    run cat "$PICK_ARGS"
+    assert_output --partial "--scene $dir $wall $dir/wallpaper.png"
 }

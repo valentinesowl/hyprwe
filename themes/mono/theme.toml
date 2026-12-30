@@ -36,11 +36,12 @@ border = "#2e2e2e"
 urgent = "#ffffff"
 
 [params]
+atmosphere    = "mono"
 scheme        = "dark"
 font          = "GeistMono Nerd Font"
-rounding      = 6
-gaps_in       = 6
-gaps_out      = 12
+rounding      = 8
+gaps_in       = 5
+gaps_out      = 8
 border_size   = 1
 # Medium window glass.
 opacity       = 0.85

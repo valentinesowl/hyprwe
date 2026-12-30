@@ -45,11 +45,12 @@ border = "#c6cbd4"
 urgent = "#a82920"
 
 [params]
+atmosphere    = "paper"
 scheme        = "light"      # the switch: GTK prefer-dark off, kitty ANSI swap
 font          = "JetBrainsMono Nerd Font"
-rounding      = 10
+rounding      = 8
 gaps_in       = 5
-gaps_out      = 12
+gaps_out      = 8
 border_size   = 1
 # Light glass wants to stay fairly solid — heavy translucency over a bright
 # wallpaper reads as washed-out, not frosted.

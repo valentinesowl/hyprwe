@@ -6,28 +6,46 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org)
 [![Ubuntu](https://img.shields.io/badge/Ubuntu_27.04_experimental-E95420?logo=ubuntu&logoColor=white)](https://ubuntu.com)
 [![Hyprland](https://img.shields.io/badge/Hyprland-58E1FF?logo=hyprland&logoColor=black)](https://hyprland.org)
-[![Release](https://img.shields.io/badge/release-v3.4.0-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v3.5.0-blue)](../../releases/latest)
 [![CI](https://github.com/valentinesowl/hyprwe/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-**Рабочая станция Hyprland, которую можно репетировать, воспроизводить и безопасно обновлять.**
+**hyprwe — рабочее окружение на Hyprland и Quickshell для Arch Linux и Ubuntu.**
 
-Полноценный Wayland desktop для Arch и Ubuntu вместе с инструментами установки, диагностики,
-персонализации и проверки — на реальной машине или в одноразовой VM.
+Выбери тему и обои, настрой горячие клавиши и сохрани раскладку окон.
+Перед установкой на свой компьютер можно попробовать всё в одноразовой виртуальной машине.
 
 [Установка](#установка) · [Попробовать в VM](#попробовать-в-vm) · [Документация](#документация)
 
 <p align="center">
-  <img src="assets/hero.png" alt="hyprwe в теме Void: полоса тумана с выбором темы на её линии, под ней htop, терминал, файловый менеджер и браузер в одной палитре" width="100%">
+  <a href="assets/demo.mp4?raw=true"><img src="assets/hero.png" alt="Выбор темы Void на фоне Млечного Пути с лентой обоев" width="100%"></a>
+  <br>
+  <strong><a href="assets/demo.mp4?raw=true">▶ Смотреть демо</a></strong> · 44 с · 1080p · <a href="assets/screenshots/README.md">18 скриншотов</a>
 </p>
+
+## Двенадцать тем
+
+В Void вдоль окна стелется туман. В Garden по краю скользят солнечные блики.
+В Neon бирюзовый свет перетекает в алый. Подсветка следует за фокусом,
+а отступы и скругления остаются одинаковыми во всех темах.
+
+[![Garden с двумя окнами Kitty](assets/screenshots/garden-desktop.webp)](assets/screenshots/garden-desktop.webp) | [![Neon с открытым командным центром](assets/screenshots/command-center.webp)](assets/screenshots/command-center.webp)
+:---: | :---:
+Garden · два окна Kitty | Neon · командный центр
+
+Нажми **Super+Shift+T** и выбери тему стрелками **↑↓**. Стрелки **←→** листают её обои.
+**Enter** применяет оба выбора, **Esc** закрывает меню без изменений.
+
+[![Все 12 тем hyprwe от Void до Paper](assets/themes.png)](assets/screenshots/README.md)
+
+В [галерее](assets/screenshots/README.md) и [демо](assets/demo.mp4?raw=true) есть кадры
+с личными обоями. Их исходники в поставку не входят. Добавь свои изображения
+в `~/.config/hwe/themes/<имя темы>/wallpapers/`, и они появятся в меню.
 
 ## Почему hyprwe
 
-- **Полноценный desktop в одном языке** — Hyprland и собственная оболочка hyprwe на Quickshell:
-  полоса тумана вместо бара, уведомления рассказываются на её линии, лаунчер и все выборщики —
-  в том же тумане; плюс Kitty, Hyprlock, Hypridle и SDDM и модульная Lua-конфигурация для
-  Hyprland 0.57+.
-- **Компилятор тем, а не набор цветовых файлов** — один `theme.toml` рендерит весь desktop.
-  Двенадцать встроенных тем, контраст текста по AA и переключение на лету.
+- **Единое оформление** — оболочка Quickshell показывает уведомления, меню и индикаторы
+  в полосе тумана у края экрана. Один `theme.toml` задаёт палитру и шрифты
+  для оболочки, Kitty, экрана блокировки и других компонентов.
 - **Именованные снимки сессий** — сохранение и восстановление приложений, воркспейсов и
   геометрии окон через `hwe session`.
 - **Личные настройки переживают обновления** — мониторы, бинды, пакеты и переопределения
@@ -36,12 +54,6 @@
   `--ff-only`, а `hwe doctor` показывает расхождения, ничего не меняя.
 - **Репетиция в одноразовой VM** — развёртывание ветки или текущего незакоммиченного дерева
   в Arch- или Ubuntu-виртуалку через libvirt и cloud-init.
-
-<p align="center">
-  <img src="assets/themes.png" alt="Двенадцать встроенных тем hyprwe" width="100%">
-  <br>
-  <em>Двенадцать тем. Одна семантическая палитра для всей рабочей станции.</em>
-</p>
 
 ## Установка
 
@@ -87,7 +99,7 @@ HWE_VM_DISTRO=ubuntu ./bin/hwe vm up --uncommitted
 | Команда | Что делает |
 |---|---|
 | `hwe center` | открыть темы, сессии, диагностику, VM и утилиты рабочего стола |
-| `hwe theme pick` | выбрать и применить тему |
+| `hwe theme pick` | выбрать тему и обои |
 | `hwe session save 1` / `hwe session restore 1` | сохранить или восстановить сессию |
 | `hwe update` | подтянуть репозиторий и привести машину в соответствие |
 | `hwe update --check` | показать расхождения, ничего не меняя |
@@ -118,11 +130,11 @@ HWE_VM_DISTRO=ubuntu ./bin/hwe vm up --uncommitted
 
 ## Статус
 
-`v3.4.0` — текущий релиз. Эталонная проверенная цель — Arch с Hyprland 0.57.2;
+`v3.5.0` — текущий релиз. Эталонная проверенная цель — Arch с Hyprland 0.57.2;
 Ubuntu 27.04 остаётся экспериментальной и не прошла полную релизную VM-матрицу, а пока
 Ubuntu не пакетирует Quickshell, она работает без оболочки рабочего стола.
 
-Полный набор включает тесты: **857 на Python и 375 на Bats**. hyprwe установлен на чистый Arch
+В наборе **885 тестов на Python и 377 на Bats**. hyprwe установлен на чистый Arch
 на реальной машине с NVIDIA и там же обновляется через `hwe update`; переход с 2.2 проверен
 в VM для 3.0.
 

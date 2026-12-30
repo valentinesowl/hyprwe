@@ -175,10 +175,40 @@ def _one_of(allowed):
     return check
 
 
+def _typography(face, size, weight, spacing, clock_weight, clock_spacing, *, caps=False, italic=False):
+    """Short headings and digits, shared by Quickshell and hyprlock.
+
+    Spacing is in pixels at the reference size (21 px for the clock).
+    A missing face follows the theme's own mono. Keep family names out of commands.
+    """
+    return {
+        "heading": {"family": face, "size": size, "weight": weight, "spacing": spacing,
+                    "caps": caps, "italic": italic},
+        "clock": {"weight": clock_weight, "spacing": clock_spacing},
+    }
+
+
+TYPOGRAPHY = {
+    "void":     _typography("Noto Sans",                15, 300, 3.8, 300,  2,   caps=True),
+    "neon":     _typography("Noto Sans ExtraCondensed", 24, 900, 0.8, 800, -0.5, caps=True, italic=True),
+    "garden":   _typography("Noto Serif",               22, 400, 0,   400,  0,   italic=True),
+    "frost":    _typography(None,                       16, 500, 2,   500,  1,   caps=True),
+    "mono":     _typography(None,                       21, 700, -0.4, 700,  0.1),
+    "rust":     _typography("Noto Sans Condensed",      21, 900, 1.3, 700,  1,   caps=True),
+    "ember":    _typography("Liberation Serif",         25, 400, 0,   400,  0),
+    "default":  _typography("Noto Serif",               18, 700, 0.6, 600,  0.5, caps=True),
+    "amethyst": _typography("Liberation Serif",         17, 400, 2,   300,  0.5, caps=True),
+    "mocha":    _typography("Noto Sans",                20, 600, -0.5, 500,  0),
+    "paper":    _typography("Liberation Serif",         24, 700, -0.4, 500,  0),
+    "linen":    _typography(None,                       19, 400, -0.5, 400,  0,   italic=True),
+}
+
 # [params]. Unknown keys are deliberately absent from the check: a theme written
 # for a newer HWE must degrade quietly, not explode. Templates use
 # StrictUndefined, so a key nothing reads is simply never rendered.
+ATMOSPHERES = ("off", *TYPOGRAPHY)
 PARAM_SPEC = {
+    "atmosphere":       _one_of(ATMOSPHERES),
     "rounding":         _number(0),
     "border_size":      _number(0),
     "gaps_in":          _number(0),
@@ -407,9 +437,9 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
     # appearance.lua). Defaults mirror that baseline so omitting them renders
     # unchanged and StrictUndefined never trips on a missing key.
     params.setdefault("border_size", 2)
-    params.setdefault("rounding", 10)
+    params.setdefault("rounding", 8)
     params.setdefault("gaps_in", 5)
-    params.setdefault("gaps_out", 12)
+    params.setdefault("gaps_out", 8)
 
     # Two independent knobs: blur_size = kernel radius per pass (strength),
     # blur_passes = passes stacked (quality, costlier). Drive window blur (theme.lua)
@@ -465,6 +495,7 @@ def build_context(theme: dict, *, lenient: bool) -> dict:
     # template that wants it will fail loudly on StrictUndefined — the signal to
     # add it here AND tighten its check — rather than smuggle syntax silently.
     return {"name": theme["name"], "sem": sem, "params": params, "font": font,
+            "typography": TYPOGRAPHY.get(params.get("atmosphere")),
             "scripts_dir": scripts_dir, "lock_fog": fog, "fog_dark": dark,
             "lock_fog_opacity": f"{int(fog, 16) / 255:.3f}"}
 

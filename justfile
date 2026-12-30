@@ -127,12 +127,10 @@ walls:
         fi; \
     done
 
-# Regenerate every theme's preview thumbnail (theme picker / gallery)
+# Regenerate each theme's standalone artwork
 previews:
     for t in themes/*/theme.toml; do python3 scripts/genpreview.py "$t" "$(dirname "$t")/preview.png"; done
 
-# Rebuild the README theme gallery (assets/themes.png) from every preview.png.
-# 4 columns, alphabetical (the glob's order); 480px cards in 536px cells on #0d0d12.
 # Append any missing current-skeleton hashes to provision/userlayer.sums (the
 # append-only history that lets `hwe update` recognise untouched defaults).
 # Run after editing anything in provision/userlayer/; a test pins this.
@@ -140,19 +138,19 @@ skel-sums:
     cd provision/userlayer && sha256sum * | while read -r h f; do grep -q "^$h  $f" ../userlayer.sums || printf '%s  %s\n' "$h" "$f" >> ../userlayer.sums; done
     tail -n5 provision/userlayer.sums
 
+# Rebuild the gallery from 1920×1080 captures and the social card from Void artwork.
 gallery:
-    montage themes/*/preview.png -tile 4x -geometry 480x480+28+28 \
-        -background '#0d0d12' -depth 8 assets/themes.png
-    # Branded 2:1 card for GitHub's social preview (it crops anything else; ≤1MB),
-    # in the colours of the theme the hero shot is in (Void: bg_normal, accent, fg_*)
-    magick -size 1280x640 xc:'#0a0a10' \
-        \( assets/hero.png -resize '720x405^' -gravity center -extent 720x405 -bordercolor '#00ffd2' -border 2 \) \
-        -gravity northeast -geometry +48+118 -composite \
-        -font "$(fc-match -f '%{file}' 'JetBrains Mono')" -fill '#d0d0e8' -pointsize 86 -gravity northwest -annotate +56+80 'hyprwe' \
-        -font "$(fc-match -f '%{file}' 'DejaVu Sans')" -fill '#9a9ab8' -pointsize 34 -annotate +60+194 'Hyprland Workstation' \
-        -annotate +60+240 'Environment' \
-        -fill '#7d7da7' -pointsize 25 -annotate +60+334 'A complete Wayland desktop' \
-        -annotate +60+372 'for Arch Linux & Ubuntu' \
-        -font "$(fc-match -f '%{file}' 'JetBrains Mono')" -fill '#00ffd2' -pointsize 20 -annotate +60+458 '12 themes • Lua config • Dev VM' \
-        -fill '#7d7da7' -pointsize 18 -annotate +60+558 'github.com/valentinesowl/hyprwe' \
-        -strip -depth 8 assets/social-preview.png
+    # Preserve the lettering and light of each theme by cropping its title in place.
+    cd assets/screenshots && magick montage void.webp neon.webp amethyst.webp crimson.webp frost.webp ember.webp \
+        garden.webp rust.webp mocha.webp linen.webp mono.webp paper.webp \
+        -crop 1696x232+0+431 +repage -tile 2x -geometry '848x116+4+4' \
+        -background '#0a0a10' -strip -depth 8 ../themes.png
+    # Keep the separate social card on the bundled, generated wallpaper.
+    magick themes/void/wallpaper.png -resize 1280x720 -gravity center -extent 1280x640 -roll -360+0 \
+        \( -size 640x1280 gradient:'#06070aff-#06070a00' -rotate 90 \) -composite \
+        -font "$(fc-match -f '%{file}' 'JetBrains Mono')" -gravity northwest \
+        -fill '#00ffd2' -pointsize 19 -kerning 4 -annotate +625+139 'WAYLAND  /  QUICKSHELL' \
+        -fill '#f0efff' -pointsize 148 -kerning -10 -annotate +612+219 'hyprwe' \
+        -font "$(fc-match -f '%{file}' 'DejaVu Sans')" -kerning 0 \
+        -fill '#c6c7df' -pointsize 28 -annotate +625+412 'Hyprland Workstation Environment' \
+        -strip -alpha off -define png:compression-level=9 -depth 8 assets/social-preview.png

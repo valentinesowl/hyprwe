@@ -95,7 +95,7 @@ PopupWindow {
                 text: pk.it ? pk.it.title || "" : ""
                 elide: Text.ElideRight
                 color: pk.theme.fgWhite
-                font.family: pk.theme.family; font.pixelSize: 12; font.weight: Font.Medium
+                font: pk.theme.noticeFont
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter

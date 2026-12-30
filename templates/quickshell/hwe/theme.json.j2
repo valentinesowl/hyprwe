@@ -8,4 +8,7 @@
         "fallback_family": font.fallback_family,
     },
     "dark_fog": fog_dark,
+    "atmosphere": params.get("atmosphere", "off"),
+    "typography": typography,
+    "motion": params.anim_speed > 0,
 } | tojson(indent=2) }}

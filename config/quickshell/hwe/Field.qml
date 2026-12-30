@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 // only ever seen in pixels nobody else owns.
 import QtQuick
 import QtQuick.Effects
+import "Atmosphere.js" as Air
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -118,7 +119,7 @@ PanelWindow {
             anchors.fill: parent
             visible: !field.wallMoves
             opacity: field.wallOp
-            source: field.wallShown && !field.wallMoves ? "file://" + field.wallShown : ""
+            source: field.wallShown && !field.wallMoves ? Air.fileUrl(field.wallShown) : ""
             fillMode: Image.PreserveAspectCrop
             cache: false
             smooth: true
@@ -129,7 +130,7 @@ PanelWindow {
             anchors.fill: parent
             visible: field.wallMoves
             opacity: field.wallOp
-            source: field.wallShown && field.wallMoves ? "file://" + field.wallShown : ""
+            source: field.wallShown && field.wallMoves ? Air.fileUrl(field.wallShown) : ""
             playing: visible
             fillMode: Image.PreserveAspectCrop
             cache: false
@@ -142,6 +143,20 @@ PanelWindow {
             opacity: field.theme.darkFog ? 0 : 0.55
             Behavior on opacity { NumberAnimation { duration: 700 } }
         }
+    }
+
+    // Separate from the cached wallpaper so a moving light never invalidates
+    // either blur source. The desktop settles when windows cover the workspace.
+    Atmosphere {
+        id: air
+        anchors.fill: parent
+        desktop: true
+        path: field.wallShown
+        colours: field.theme.sem
+        mood: field.theme.atmosphere
+        readonly property bool empty: field.mon?.activeWorkspace?.toplevels.values.length === 0
+        animate: empty && field.theme.motion && !field.pickGap && !field.wallMoves
+        opacity: field.wallOp * (empty ? 1 : .55)
     }
 
     // ───────────────────────────── band fog: blur (masked, no edge) + tint
@@ -172,6 +187,17 @@ PanelWindow {
         gradient: Gradient {
             GradientStop { position: 0.0; color: field.rgba(field.theme.bgDark, 0.55) }
             GradientStop { position: 1.0; color: field.rgba(field.theme.bgDark, 0.0) }
+        }
+    }
+
+    // The preview and band meet on the current fog colour even when
+    // browsing a light theme from a dark desktop, or the other way round.
+    Rectangle {
+        width: parent.width; height: field.bandH
+        opacity: field.pickGap && field.picker.scenic ? field.picker.fade : 0
+        gradient: Gradient {
+            GradientStop { position: 0; color: field.rgba(field.theme.bgDark, .26) }
+            GradientStop { position: 1; color: field.theme.bgDark }
         }
     }
 
@@ -247,6 +273,31 @@ PanelWindow {
         }
     }
 
+    // Let urgency own the entire ring. Void and Mono keep the broad haze.
+    readonly property var rim: hazeUrgent ? null : Air.rim(theme.atmosphere)
+
+    // One phase for the whole monitor, including across focus changes.
+    // Pause on an empty workspace, in the picker and for urgent windows.
+    readonly property int flowPeriod: theme.motion && !hazeUrgent ? (air.profile.period ?? 0) : 0
+    Timer {
+        id: flow
+        interval: 80
+        repeat: true
+        running: field.flowPeriod > 0 && field.visible && field.curKey !== ""
+                 && !(field.picker?.visible && field.picker.screen === field.modelData)
+        property real phase: 0
+        property double last: 0
+        readonly property vector2d axis: Qt.vector2d(Math.sin(phase), -Math.cos(phase))
+        onRunningChanged: last = Date.now()
+        onTriggered: {
+            if (!field.flowPeriod) return;
+            const now = Date.now();
+            const elapsed = Math.min(200, Math.max(0, now - last));
+            last = now;
+            phase = (phase + elapsed * 2 * Math.PI / field.flowPeriod) % (2 * Math.PI);
+        }
+    }
+
     // A soft frame around a window rect: a bordered rounded rect, blurred.
     component Halo: Item {
         id: h
@@ -259,6 +310,9 @@ PanelWindow {
         required property int fade
         required property bool gone
         visible: !gone
+        property bool reflect: false
+        readonly property bool flowing: reflect && field.flowPeriod > 0
+        readonly property bool neon: flowing && field.theme.atmosphere === "neon"
         property real spread: 6       // flat reach beyond the window edge
         property real sigmaOut: 24    // gaussian tail outward (into the gaps)
         property real sigmaIn: 28     // gaussian tail inward (under the window)
@@ -288,7 +342,46 @@ PanelWindow {
             property real fadeTop: h.fadeTop
             property real outGain: h.outGain
             property real aspect: 0
-            fragmentShader: Qt.resolvedUrl("mist.frag.qsb")
+            property vector2d axis: h.neon ? flow.axis : Qt.vector2d(0, 0)
+            property color cool: air.fill
+            property real phase: h.flowing && !h.neon ? flow.phase : 0
+            property real mood: air.profile.mode
+            property color secondary: field.theme.col(air.profile.glint, air.fill)
+            fragmentShader: Qt.resolvedUrl(h.neon ? "mist-neon.frag.qsb"
+                                           : h.flowing ? "mist-focus.frag.qsb" : "mist.frag.qsb")
+        }
+        // Two soft reflections on the focused window. Their position follows
+        // the light in the wallpaper. Urgency always owns the whole halo.
+        Repeater {
+            model: h.reflect && air.visible && !field.hazeUrgent ? 2 : 0
+            ShaderEffect {
+                required property int index
+                readonly property bool side: index === 0
+                readonly property var rim: field.rim
+                readonly property bool rightEdge: (h.rx + h.rw / 2 <= field.width / 2) !== !!rim?.outer
+                readonly property bool bottomEdge: rim ? rim.edge === "bottom" : h.ry + h.rh / 2 <= field.height / 2
+                readonly property real edgeX: h.rx + (rightEdge ? h.rw : 0)
+                readonly property real edgeY: h.ry + (bottomEdge ? h.rh : 0)
+                readonly property real highlight: Air.reflection(air.light.levels,
+                    (side ? edgeX : h.rx) / field.width, (side ? h.ry : edgeY) / field.height,
+                    side ? 0 : h.rw / field.width, side ? h.rh / field.height : 0)
+                readonly property real corner: (side ? bottomEdge : rightEdge) ? .94 : .06
+                readonly property real at: highlight + (corner - highlight) * (rim?.corner ?? 0)
+                width: side ? 72 : h.rw * .72
+                height: side ? h.rh * .68 : 60
+                x: (side ? edgeX : h.rx + at * h.rw) - width / 2
+                y: (side ? h.ry + at * h.rh : edgeY) - height / 2
+                property vector2d sizev: Qt.vector2d(width, height)
+                property vector2d centerv: Qt.vector2d(width / 2, height / 2)
+                property vector2d radiiv: centerv
+                property color tone: side ? field.theme.col(rim?.side, air.key)
+                                          : field.theme.col(rim?.edgeTone, air.fill)
+                property real plateau: 0
+                // Only Neon dims the stationary highlights. The other five profiles
+                // vary their colour and intensity in mist-focus, beneath the reflections.
+                property real strength: ((side ? rim?.sideGain : rim?.edgeGain) ?? .32) * (h.neon ? .43 : 1)
+                fragmentShader: Qt.resolvedUrl("cloud.frag.qsb")
+            }
         }
     }
 
@@ -343,13 +436,25 @@ PanelWindow {
         // veil of fog colour, strength from the wallpaper's luminance
         Repeater {
             model: rings
-            Halo { spread: field.gapOut + 4; sigmaOut: 26; sigmaIn: 22; tone: field.theme.bgDark; strength: field.hf }
+            Halo {
+                spread: field.gapOut + 4; sigmaOut: 26; sigmaIn: 22
+                tone: field.theme.bgDark
+                strength: Math.max(field.hf, field.rim?.shadow ?? 0)
+            }
         }
-        // accent haze: no edge line (that reads as a frame) — a smooth gaussian both
-        // ways: out into the gaps and in under the translucent window
+        // A shorter falloff keeps the light against the active
+        // window, leaving a dark strip before the neighbouring window.
         Repeater {
             model: rings
-            Halo { spread: 3; sigmaOut: 14; sigmaIn: 18; tone: field.hazeUrgent ? field.theme.urgent : field.theme.accent; strength: 0.2; outGain: 0.45 }
+            Halo {
+                reflect: true
+                spread: field.rim ? .6 : 3
+                sigmaOut: field.rim?.sigma ?? 14
+                sigmaIn: field.rim ? 24 : 18
+                tone: field.hazeUrgent ? field.theme.urgent : field.theme.col(field.rim?.tone, field.theme.accent)
+                strength: field.rim?.strength ?? .2
+                outGain: field.rim ? .92 : .45
+            }
         }
     }
 
@@ -535,10 +640,10 @@ PanelWindow {
                 opacity: field.quiet ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
                 anchors.verticalCenter: parent.verticalCenter
-                text: "QUIET"
+                text: "Quiet"
                 color: quietCond.lifted || quietArea.containsMouse ? field.theme.fgWhite : field.theme.fgDim
                 Behavior on color { ColorAnimation { duration: 300 } }
-                font.family: field.theme.family; font.pixelSize: 10; font.letterSpacing: 2
+                font: field.theme.labelFont
                 Cond { id: quietCond; kind: "dim" }
                 MouseArea {
                     id: quietArea
@@ -558,7 +663,7 @@ PanelWindow {
                 text: (field.layouts[field.layoutIndex] ?? "").toUpperCase()
                 color: layoutCond.lifted ? field.theme.fgWhite : field.theme.fgDim
                 Behavior on color { ColorAnimation { duration: 700 } }
-                font.family: field.theme.family; font.pixelSize: 10; font.letterSpacing: 2
+                font: field.theme.labelFont
                 Cond { id: layoutCond; kind: "dim" }
                 MouseArea {
                     anchors.fill: parent; anchors.margins: -5
@@ -571,15 +676,14 @@ PanelWindow {
                 text: Qt.formatDateTime(clock.date, "dd.MM")
                 color: dateCond.lifted ? field.theme.fgWhite : field.theme.fgDim
                 Behavior on color { ColorAnimation { duration: 700 } }
-                font.family: field.theme.family; font.pixelSize: 11; font.letterSpacing: 2
+                font: field.theme.dateFont
                 Cond { id: dateCond; kind: "dim" }
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Qt.formatDateTime(clock.date, "HH:mm")
                 color: field.theme.fgWhite
-                font.family: field.theme.family; font.pixelSize: 13; font.weight: Font.Medium
-                font.letterSpacing: 0.5
+                font: field.theme.clockFont
                 Cond { kind: "txt" }
             }
         }

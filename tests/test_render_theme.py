@@ -133,6 +133,7 @@ def test_ordinary_punctuation_in_name_and_family_still_passes(render_theme, mini
         ("opacity", float("nan")), # nan compares False both ways — must be caught
         ("rounding", float("inf")),  # inf slips any UNbounded param's checks
         ("rounding", float("nan")),
+        ("atmosphere", "unknown"),
         ("anim_speed", -1),        # a negative speed
         ("inactive_opacity", 2),   # alpha is 0..1
     ],
@@ -394,6 +395,35 @@ def test_every_shipped_theme_declares_the_full_font_block(render_theme, theme_pa
     )
 
 
+@pytest.mark.parametrize("theme_path", theme_paths(), ids=theme_ids())
+def test_shell_and_lock_share_themes_type_without_changing_kitty(
+    render_theme, theme_path, templates_dir, tmp_path
+):
+    import json
+
+    theme = render_theme.load_theme(theme_path)
+    render_theme.render_all(theme, templates_dir, tmp_path, lenient=False)
+    shell = json.loads((tmp_path / "quickshell/hwe/theme.json").read_text())
+    lock = (tmp_path / "hypr/hyprlock.conf").read_text()
+    kitty = (tmp_path / "kitty/font.conf").read_text()
+    mono = theme["font"]["family"]
+    assert shell["font"]["family"] == mono
+    assert f"font_family      {mono}\n" in kitty
+    # Both replacements have native Cyrillic at the same working size.
+    replacements = {"rust": "BlexMono Nerd Font", "ember": "Lilex Nerd Font"}
+    if theme_path.parent.name in replacements:
+        assert mono == replacements[theme_path.parent.name]
+        assert theme["font"]["terminal"] == 9.5
+    head = shell["typography"]["heading"]
+    clock = shell["typography"]["clock"]
+    assert f'cmd[update:1000] date +\'<span weight="{clock["weight"]}"' in lock
+    date = lock.split("cmd[update:60000]", 1)[1].split("}", 1)[0]
+    assert f'font_family = {head["family"] or mono},' in date
+    assert f'weight="{head["weight"]}"' in date
+    assert ('text_transform="uppercase"' in date) == head["caps"]
+    assert ('style="italic"' in date) == head["italic"]
+
+
 # ── New customization surface: on_accent, scheme, anim_speed, ─────────────────
 # theme names, ui_family. These pin the derivations and the template threading so
 # a future refactor can't quietly drop a knob.
@@ -501,6 +531,10 @@ def test_anim_speed_zero_means_no_animations(render_theme, minimal_theme, templa
     assert render_theme.build_context(minimal_theme, lenient=False)["params"]["anim"] is None
     out = _render(render_theme, minimal_theme, templates_dir, tmp_path)
     lua = (out / "hypr" / "theme.lua").read_text()
+    import json
+    shell = json.loads((out / "quickshell/hwe/theme.json").read_text())
+    assert shell["motion"] is False
+    assert shell["atmosphere"] == "off"
     assert "animations = { enabled = false }" in lua
     assert "hl.animation" not in lua
 
@@ -697,6 +731,8 @@ def test_the_shell_gets_the_theme_as_json(render_theme, minimal_theme, templates
     assert data["name"] == "test-theme"
     assert data["sem"]["accent"] == "#ff2d6b"
     assert data["font"]["family"] == "TestMono"
+    assert data["typography"] is None
+    assert 'date +"%H:%M"' in (out / "hypr/hyprlock.conf").read_text()
     assert data["dark_fog"] is True
 
 

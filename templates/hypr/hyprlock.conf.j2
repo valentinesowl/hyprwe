@@ -91,7 +91,13 @@ input-field {
 
 label {
     monitor =
+{%- if typography %}
+{%- set clock = typography.clock %}
+{#- Qt tracks in px, Pango in 1/1024 px. Reference clock 21 px, lock clock 60 pt at 96 dpi. #}
+    text = cmd[update:1000] date +'<span weight="{{ clock.weight }}" letter_spacing="{{ (clock.spacing * 80 * 1024 / 21)|round|int }}">%H:%M</span>'
+{%- else %}
     text = cmd[update:1000] date +"%H:%M"
+{%- endif %}
     font_size = 60
     font_family = {{ font.family }}, {{ font.fallback_family }}, {{ font.icon_family }}
     color = {{ sem.fg_white|rgb }}
@@ -103,9 +109,16 @@ label {
 
 label {
     monitor =
+{%- if typography %}
+{%- set head = typography.heading %}
+    text = cmd[update:60000] date +'<span weight="{{ head.weight }}" style="{{ "italic" if head.italic else "normal" }}" letter_spacing="{{ (head.spacing * 16 * 1024 / head.size)|round|int }}"{% if head.caps %} text_transform="uppercase"{% endif %}>%A · %d %B</span>'
+    font_size = 12
+    font_family = {{ head.family or font.family }}, {{ font.fallback_family }}, {{ font.icon_family }}
+{%- else %}
     text = cmd[update:60000] echo "<span letter_spacing=\"1600\">$(date +'%A · %d %B')</span>"
     font_size = 12
     font_family = {{ font.family }}, {{ font.fallback_family }}, {{ font.icon_family }}
+{%- endif %}
     color = {{ sem.fg_bright|rgb }}
     position = 0, 84
     halign = center

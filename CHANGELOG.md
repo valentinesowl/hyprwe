@@ -9,6 +9,34 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+## [3.5.0] — 2026-12-30
+
+[Watch the 44-second demo](https://github.com/valentinesowl/hyprwe/blob/v3.5.0/assets/demo.mp4?raw=true) · [Browse all 18 screenshots](https://github.com/valentinesowl/hyprwe/blob/v3.5.0/assets/screenshots/README.md)
+
+### Added
+
+- Open the full-screen picker with **Super+Shift+T**. Use **↑/↓** to browse
+  themes and **←/→** to try their wallpapers. **Enter** applies the pair,
+  **Esc** cancels, and **Alt+A** toggles the lighting in the preview.
+- The [gallery](https://github.com/valentinesowl/hyprwe/blob/v3.5.0/assets/screenshots/README.md)
+  shows all twelve themes and three desktops. Some captures use personal
+  wallpapers. The original images are not bundled with hyprwe.
+
+### Changed
+
+- Each built-in theme has its own lighting and title typography. All twelve
+  share Void’s window rounding and gaps. Custom themes can opt in with
+  `[params].atmosphere`.
+- Menu headings, notification labels, panel clocks and lock-screen dates
+  follow each theme’s typography. Rust uses BlexMono and Ember uses Lilex
+  for consistent Latin and Cyrillic text at the same terminal size.
+- Focus lighting follows the active window. Neon keeps its animated rain
+  in the theme picker. Its wallpaper stays still while turquoise and scarlet
+  drift around the focused window on a 21-second cycle.
+- Void, Garden, Ember, Amethyst and Crimson each have their own slow
+  movement in the light around the focused window. Set `anim_speed = 0`
+  to keep the glow still.
+
 ## [3.4.0] — 2026-12-30
 
 ### Changed
@@ -929,7 +957,8 @@ to it only ship in 2.0.0.
   that environment's uninstaller. If the login screen looks foreign after
   `hwe theme sddm`, look at what is in that directory.
 
-[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.5.0
 [3.4.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.4.0
 [3.3.1]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.3.1
 [3.3.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.3.0

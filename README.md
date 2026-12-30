@@ -6,28 +6,46 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org)
 [![Ubuntu](https://img.shields.io/badge/Ubuntu_27.04_experimental-E95420?logo=ubuntu&logoColor=white)](https://ubuntu.com)
 [![Hyprland](https://img.shields.io/badge/Hyprland-58E1FF?logo=hyprland&logoColor=black)](https://hyprland.org)
-[![Release](https://img.shields.io/badge/release-v3.4.0-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v3.5.0-blue)](../../releases/latest)
 [![CI](https://github.com/valentinesowl/hyprwe/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-**A Hyprland workstation you can rehearse, reproduce, and safely update.**
+**hyprwe is a Hyprland desktop built with Quickshell for Arch Linux and Ubuntu.**
 
-A complete Wayland desktop for Arch and Ubuntu, together with the tooling to install,
-inspect, personalize and test it — on a real machine or in a disposable VM.
+Pair a theme with your wallpaper, customize shortcuts and save your window layout.
+Try the whole desktop in a disposable VM before installing it on your machine.
 
 [Install](#install) · [Try in a VM](#try-in-a-vm) · [Documentation](#documentation)
 
 <p align="center">
-  <img src="assets/hero.png" alt="hyprwe in the Void theme: the band of fog with the theme picker on its line, over htop, a terminal, the file manager and the browser in one palette" width="100%">
+  <a href="assets/demo.mp4?raw=true"><img src="assets/hero.png" alt="Full-screen Void theme picker with the Milky Way and a strip of wallpapers" width="100%"></a>
+  <br>
+  <strong><a href="assets/demo.mp4?raw=true">▶ Watch the demo</a></strong> · 44 s · 1080p · <a href="assets/screenshots/README.md">18 screenshots</a>
 </p>
+
+## Twelve themes
+
+Mist drifts along the focused window in Void. Sunlight catches the edges in Garden.
+In Neon, turquoise flows into scarlet. The light follows focus while gaps and
+corner radii stay the same across themes.
+
+[![Garden with two Kitty windows](assets/screenshots/garden-desktop.webp)](assets/screenshots/garden-desktop.webp) | [![Neon with the command center open](assets/screenshots/command-center.webp)](assets/screenshots/command-center.webp)
+:---: | :---:
+Garden · two Kitty windows | Neon · command center
+
+Press **Super+Shift+T** and browse themes with **↑↓**. Use **←→** to try each theme’s
+wallpapers. **Enter** applies both choices and **Esc** leaves your desktop unchanged.
+
+[![All 12 hyprwe themes from Void to Paper](assets/themes.png)](assets/screenshots/README.md)
+
+Some shots in the [gallery](assets/screenshots/README.md) and [demo](assets/demo.mp4?raw=true)
+feature personal wallpapers. The original images are not bundled with hyprwe.
+Add your own to `~/.config/hwe/themes/<theme>/wallpapers/` to see them in the picker.
 
 ## Why hyprwe
 
-- **A complete desktop in one language** — Hyprland and hyprwe's own Quickshell shell: a
-  band of fog instead of a bar, notifications told on its line, the launcher and every picker
-  in the same fog; plus Kitty, Hyprlock, Hypridle and SDDM, with a modular Lua configuration
-  for Hyprland 0.57+.
-- **A theme compiler, not a collection of colour files** — one `theme.toml` renders the whole
-  desktop. Twelve themes are included, with AA-checked text contrast and live theme switching.
+- **Consistent styling** — the Quickshell desktop brings notifications, menus and
+  indicators together in a band of fog at the screen edge. One `theme.toml` sets
+  the palette and typefaces for the shell, Kitty, the lock screen and more.
 - **Named session snapshots** — save and restore applications, workspaces and window geometry
   with `hwe session`.
 - **Personal settings that survive updates** — monitors, keybindings, packages and overrides
@@ -36,12 +54,6 @@ inspect, personalize and test it — on a real machine or in a disposable VM.
   `hwe doctor` reports drift without changing the machine.
 - **Disposable VM rehearsal** — deploy a branch or your current uncommitted working tree to
   an Arch or Ubuntu VM through libvirt and cloud-init.
-
-<p align="center">
-  <img src="assets/themes.png" alt="The twelve built-in hyprwe themes" width="100%">
-  <br>
-  <em>Twelve themes. One semantic palette behind the entire workstation.</em>
-</p>
 
 ## Install
 
@@ -87,7 +99,7 @@ HWE_VM_DISTRO=ubuntu ./bin/hwe vm up --uncommitted
 | Command | What it does |
 |---|---|
 | `hwe center` | open themes, sessions, health checks, VM rehearsal and desktop tools |
-| `hwe theme pick` | choose and apply a theme |
+| `hwe theme pick` | preview and apply a theme and wallpaper |
 | `hwe session save 1` / `hwe session restore 1` | save or restore a desktop session |
 | `hwe update` | pull and reconcile the machine |
 | `hwe update --check` | report drift without changing anything |
@@ -118,11 +130,11 @@ Machine-specific settings live in `~/.config/hwe/`, outside the checkout. Custom
 
 ## Status
 
-`v3.4.0` is the current release. Arch with Hyprland 0.57.2 is the verified reference target;
+`v3.5.0` is the current release. Arch with Hyprland 0.57.2 is the verified reference target;
 Ubuntu 27.04 remains experimental and has not passed the full release VM matrix — and until
 Ubuntu packages Quickshell, it runs without the desktop shell.
 
-The full suite currently covers **857 Python tests and 375 Bats tests**. hyprwe was installed on a clean
+The full suite currently covers **885 Python tests and 377 Bats tests**. hyprwe was installed on a clean
 Arch machine with an NVIDIA card and is kept current there with `hwe update`; the upgrade from 2.2
 was verified in a VM for 3.0.
 

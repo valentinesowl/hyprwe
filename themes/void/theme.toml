@@ -36,6 +36,7 @@ border = "#111120"
 urgent = "#ff3860"
 
 [params]
+atmosphere    = "void"
 font          = "JetBrainsMono Nerd Font"
 rounding      = 8
 gaps_in       = 5

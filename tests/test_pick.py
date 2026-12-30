@@ -151,3 +151,21 @@ def test_pending_picker_can_wait_across_multiple_polls(pick, monkeypatch, tmp_pa
     monkeypatch.setattr(pick, "pending", pending)
     assert pick.read_reply(fifo) == "0\nanswer"
     assert calls == [fifo, fifo]
+
+
+def test_theme_scene_preserves_wall_order_and_palette(pick, tmp_path):
+    (tmp_path / "theme.toml").write_text(
+        '[params]\natmosphere = "neon"\nanim_speed = 0\n[sem]\naccent = "#ff2975"\n'
+    )
+    paths = ["/tmp/Синий #1.jpg", "/tmp/b%20.png"]
+    args = pick.parse_args(["--look", "themes", "--index", "--scene", str(tmp_path), *paths])
+    item = pick.build_spec(args, [{"text": "Night"}])["items"][0]
+    assert item["scene"] == {
+        "sem": {"accent": "#ff2975"}, "atmosphere": "neon", "motion": False, "walls": paths
+    }
+
+
+def test_theme_scene_must_have_one_entry_per_row(pick):
+    args = pick.parse_args(["--look", "themes", "--index", "--scene", "/tmp"])
+    with pytest.raises(ValueError):
+        pick.build_spec(args, [{"text": "A"}, {"text": "B"}])

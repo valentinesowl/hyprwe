@@ -242,6 +242,7 @@ _hwe_color_scheme() {
 # original is inert once the new marker exists.
 _theme_current() {
     if [[ ! -f "$HWE_THEME_CURRENT" && -f "$HWE_THEMES/.current" ]]; then
+        if [[ "${1:-}" == peek ]]; then cat "$HWE_THEMES/.current" 2>/dev/null || true; return; fi
         mkdir -p "$(dirname "$HWE_THEME_CURRENT")" 2>/dev/null || true
         cp "$HWE_THEMES/.current" "$HWE_THEME_CURRENT" 2>/dev/null || true
     fi

@@ -89,15 +89,15 @@ ttf-jetbrains-mono           # fallback_family — packaged everywhere HWE runs
 ttf-nerd-fonts-symbols-mono  # icon_family — the glyphs, split out of the text font
 noto-fonts
 noto-fonts-emoji
+ttf-liberation               # serif headings in ember, paper and amethyst
 
 # Per-theme mono typefaces — each shipped theme selects its [font].family from
 # these (themes/*/theme.toml). All Nerd-patched so bar/prompt glyphs render.
 ttf-cascadia-code-nerd       # mocha    (CaskaydiaCove)
-otf-geist-mono-nerd          # frost    (GeistMono)
-ttf-intone-nerd              # ember    (IntoneMono / Intel One)
+otf-geist-mono-nerd          # frost, mono (GeistMono)
 otf-monaspace-nerd           # garden (Argon) + amethyst, neon (Neon)
-ttf-lilex-nerd               # void     (Lilex)
-ttf-ibmplex-mono-nerd        # paper    (BlexMono / IBM Plex Mono)
+ttf-lilex-nerd               # void, ember (Lilex)
+ttf-ibmplex-mono-nerd        # paper, rust (BlexMono / IBM Plex Mono)
 ttf-iawriter-nerd            # linen    (iMWriting / iA Writer)
 
 # --- Remote access (client + optional server; daemon enabled only in the VM) ---

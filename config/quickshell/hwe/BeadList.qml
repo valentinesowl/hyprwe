@@ -133,7 +133,7 @@ PopupWindow {
                                 color: row.it && row.it.level === "critical" && !hover.hovered
                                        ? Qt.tint(bl.theme.fgWhite, Qt.rgba(bl.theme.urgent.r, bl.theme.urgent.g, bl.theme.urgent.b, 0.35))
                                        : bl.theme.fgWhite
-                                font.family: bl.theme.family; font.pixelSize: 12; font.weight: Font.Medium
+                                font: bl.theme.noticeFont
                             }
                             Text {
                                 visible: text !== ""

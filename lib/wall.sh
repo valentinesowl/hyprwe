@@ -90,6 +90,8 @@ _wall_remembered() {
     if [[ ! -f "$marker" ]] && dir="$(_theme_dir "$name")"; then
         legacy="$dir/.current_wallpaper"
         if [[ -f "$legacy" ]]; then
+            # Preview must not migrate a marker merely by opening the picker.
+            if [[ "${2:-}" == peek ]]; then cat "$legacy" 2>/dev/null || true; return; fi
             mkdir -p "$(dirname "$marker")" 2>/dev/null || true
             cp "$legacy" "$marker" 2>/dev/null || true
         fi
@@ -100,7 +102,7 @@ _wall_remembered() {
 # Prefer a theme's animated default only when its renderer is available.
 _wall_default() {
     local dir; dir="$(_theme_dir "$1")" || return 1
-    local p; p="$(_wall_remembered "$1")"
+    local p; p="$(_wall_remembered "$1" "${2:-}")"
     if [[ -n "$p" && -f "$p" ]]; then
         if [[ "${p,,}" != *.gif ]] || command -v awww >/dev/null 2>&1; then
             printf '%s\n' "$p"

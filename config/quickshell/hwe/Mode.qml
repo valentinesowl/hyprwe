@@ -33,9 +33,9 @@ Item {
         spacing: 14
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: md.name.toUpperCase()
+            text: md.name
             color: nameCond.lifted ? md.theme.fgWhite : md.theme.fgDim
-            font.family: md.theme.family; font.pixelSize: 10; font.letterSpacing: 2.5
+            font: md.theme.promptFont
             Cond { id: nameCond; kind: "dim" }
         }
         Text {

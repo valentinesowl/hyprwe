@@ -1,14 +1,14 @@
 hl.config({
     general = {
         gaps_in = 5,
-        gaps_out = 12,
+        gaps_out = 8,
         border_size = 2,
         layout = "dwindle",
         resize_on_border = true,
         allow_tearing = false,
     },
     decoration = {
-        rounding = 10,
+        rounding = 8,
         shadow = {
             enabled = true,
             range = 18,

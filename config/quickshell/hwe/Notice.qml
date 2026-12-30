@@ -288,9 +288,11 @@ Item {
         // animated (the line vanished around the words, then snapped to hard edges)
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: n.app.toUpperCase()
+            text: n.app
+            textFormat: Text.PlainText
+            width: Math.min(implicitWidth, 200); elide: Text.ElideRight
             color: ac.lifted ? n.theme.fgWhite : n.theme.fgDim
-            font.family: n.theme.family; font.pixelSize: 10; font.letterSpacing: words.track + 1.5
+            font: n.theme.headingFont(0.6, 1.5, words.track)
             Cond { id: ac; kind: "dim"; surface: "note" }
         }
         Text {
