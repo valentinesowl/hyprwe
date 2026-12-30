@@ -123,6 +123,21 @@ hwe_wall() {
     assert_output "$THEME_DIR/wallpaper.gif"
 }
 
+@test "a saved choice takes precedence over the first bundled wallpaper and the gradient" {
+    touch "$THEME_DIR/wallpapers/01-world.png" "$THEME_DIR/wallpapers/02-matter.png"
+    run hwe_wall _wall_default testtheme
+    assert_success
+    assert_output "$THEME_DIR/wallpapers/01-world.png"
+
+    local user_dir="$HWE_USER_CONFIG/themes/testtheme/wallpapers"
+    mkdir -p "$user_dir"
+    touch "$user_dir/photo.jpg"
+    printf '%s\n' "$user_dir/photo.jpg" > "$user_dir/.current_wallpaper"
+    run hwe_wall _wall_default testtheme
+    assert_success
+    assert_output "$user_dir/photo.jpg"
+}
+
 @test "an animated default falls back to static without awww" {
     printf 'gif\n' > "$THEME_DIR/wallpaper.gif"
     run bash -c '

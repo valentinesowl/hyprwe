@@ -6,7 +6,7 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org)
 [![Ubuntu](https://img.shields.io/badge/Ubuntu_27.04_experimental-E95420?logo=ubuntu&logoColor=white)](https://ubuntu.com)
 [![Hyprland](https://img.shields.io/badge/Hyprland-58E1FF?logo=hyprland&logoColor=black)](https://hyprland.org)
-[![Release](https://img.shields.io/badge/release-v3.5.0-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v3.5.1-blue)](../../releases/latest)
 [![CI](https://github.com/valentinesowl/hyprwe/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
 **hyprwe is a Hyprland desktop built with Quickshell for Arch Linux and Ubuntu.**
@@ -40,6 +40,7 @@ wallpapers. **Enter** applies both choices and **Esc** leaves your desktop uncha
 
 [![All 12 hyprwe themes from Void to Paper](assets/themes.png)](assets/screenshots/README.md)
 
+Each theme includes [three original wallpapers](assets/wallpaper-previews/README.md).
 Some shots in the [gallery](assets/screenshots/README.md) and [demo](assets/demo.mp4?raw=true)
 feature personal wallpapers. The original images are not bundled with hyprwe.
 Add your own to `~/.config/hwe/themes/<theme>/wallpapers/` to see them in the picker.
@@ -134,7 +135,7 @@ Machine-specific settings live in `~/.config/hwe/`, outside the checkout. Custom
 
 ## Status
 
-`v3.5.0` is the current release. Arch with Hyprland 0.57.2 is the verified reference target;
+`v3.5.1` is the current release. Arch with Hyprland 0.57.2 is the verified reference target;
 Ubuntu 27.04 remains experimental and has not passed the full release VM matrix — and until
 Ubuntu packages Quickshell, it runs without the desktop shell.
 

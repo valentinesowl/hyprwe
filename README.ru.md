@@ -6,7 +6,7 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org)
 [![Ubuntu](https://img.shields.io/badge/Ubuntu_27.04_experimental-E95420?logo=ubuntu&logoColor=white)](https://ubuntu.com)
 [![Hyprland](https://img.shields.io/badge/Hyprland-58E1FF?logo=hyprland&logoColor=black)](https://hyprland.org)
-[![Release](https://img.shields.io/badge/release-v3.5.0-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v3.5.1-blue)](../../releases/latest)
 [![CI](https://github.com/valentinesowl/hyprwe/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
 **hyprwe — рабочее окружение на Hyprland и Quickshell для Arch Linux и Ubuntu.**
@@ -40,6 +40,7 @@ Garden · два окна Kitty | Neon · командный центр
 
 [![Все 12 тем hyprwe от Void до Paper](assets/themes.png)](assets/screenshots/README.md)
 
+В каждой теме есть [три оригинальных изображения](assets/wallpaper-previews/README.md).
 В [галерее](assets/screenshots/README.md) и [демо](assets/demo.mp4?raw=true) есть кадры
 с личными обоями. Их исходники в поставку не входят. Добавь свои изображения
 в `~/.config/hwe/themes/<имя темы>/wallpapers/`, и они появятся в меню.
@@ -134,7 +135,7 @@ HWE_VM_DISTRO=ubuntu ./bin/hwe vm up --uncommitted
 
 ## Статус
 
-`v3.5.0` — текущий релиз. Эталонная проверенная цель — Arch с Hyprland 0.57.2;
+`v3.5.1` — текущий релиз. Эталонная проверенная цель — Arch с Hyprland 0.57.2;
 Ubuntu 27.04 остаётся экспериментальной и не прошла полную релизную VM-матрицу, а пока
 Ubuntu не пакетирует Quickshell, она работает без оболочки рабочего стола.
 

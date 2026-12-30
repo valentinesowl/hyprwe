@@ -141,9 +141,10 @@ hwe wall random [theme]       # a random wallpaper of the theme
 hwe wall set <path|name>      # a specific file, or a name from `wall list`
 ```
 
-Every theme carries a generated `wallpaper.png`. Put your own photos/GIFs into
-`~/.config/hwe/themes/<name>/wallpapers/` and they show up next to it; the legacy in-checkout
-path is supported too.
+Each bundled theme includes three images in `themes/<name>/wallpapers/`. Add personal photos
+and GIFs to `~/.config/hwe/themes/<name>/wallpapers/` to see them in the same picker.
+Your saved choice takes priority. Otherwise hyprwe uses the theme’s animated default if
+supported, then the first numbered image, then the generated `wallpaper.png`.
 
 The desktop shell draws the wallpaper itself, under its fog, and animated GIFs keep moving
 there — `mono` includes a seamless six-second animation. `awww` (or `hyprpaper` where `awww`
@@ -157,7 +158,7 @@ bin/                 hwe CLI and the verified Ubuntu cloud-image builder
 lib/                 install, update, theme, session, VM and desktop command implementations
 provision/           cloud-init, shared installer, personal-layer skeletons and SDDM
 pkg/                 package lists, Ubuntu package map and font lock
-themes/<name>/       theme.toml, generated wallpaper and preview card
+themes/<name>/       theme.toml, wallpapers and preview card
 templates/           Jinja templates rendered from the semantic theme roles
 config/              XDG configs symlinked into ~/.config, the desktop shell among them
 scripts/             theme, wallpaper and preview generators; the picker bridge

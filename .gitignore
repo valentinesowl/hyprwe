@@ -49,11 +49,45 @@ __pycache__/
 /*.jpeg
 /*.webp
 
-# Per-theme wallpapers. The generated gradient `themes/<name>/wallpaper.png` IS
-# tracked — it's 100% ours (computed from the theme palette, no third-party
-# image, no licence). An optional LOCAL photo library per theme is NOT: those
-# photos are personal, likely third-party copyrighted, and must never ship.
-themes/*/wallpapers/
+# Only the bundled artwork belongs in Git. Ignore all other files, including
+# personal collections in older checkouts, regardless of image format.
+/themes/*/wallpapers/*
+!/themes/amethyst/wallpapers/01-the-vault.png
+!/themes/amethyst/wallpapers/02-inclusion.png
+!/themes/amethyst/wallpapers/03-libration.png
+!/themes/default/wallpapers/01-the-crossing.png
+!/themes/default/wallpapers/02-opera.png
+!/themes/default/wallpapers/03-the-pond.png
+!/themes/ember/wallpapers/01-the-watch.png
+!/themes/ember/wallpapers/02-heartwood.png
+!/themes/ember/wallpapers/03-fissure.png
+!/themes/frost/wallpapers/01-polar-night.png
+!/themes/frost/wallpapers/02-hoarfrost.png
+!/themes/frost/wallpapers/03-the-traverse.png
+!/themes/garden/wallpapers/01-the-winter-garden.png
+!/themes/garden/wallpapers/02-first-rain.png
+!/themes/garden/wallpapers/03-understory.png
+!/themes/linen/wallpapers/01-noon.png
+!/themes/linen/wallpapers/02-selvedge.png
+!/themes/linen/wallpapers/03-the-orchard.png
+!/themes/mocha/wallpapers/01-the-owl-hour.png
+!/themes/mocha/wallpapers/02-swatch.png
+!/themes/mocha/wallpapers/03-catnap.png
+!/themes/mono/wallpapers/01-meridian.png
+!/themes/mono/wallpapers/02-resonance.png
+!/themes/mono/wallpapers/03-interval.png
+!/themes/neon/wallpapers/01-night-shift.png
+!/themes/neon/wallpapers/02-overdrive.png
+!/themes/neon/wallpapers/03-after-hours.png
+!/themes/paper/wallpapers/01-headland.png
+!/themes/paper/wallpapers/02-contour.png
+!/themes/paper/wallpapers/03-tailwind.png
+!/themes/rust/wallpapers/01-the-last-dredger.png
+!/themes/rust/wallpapers/02-patina.png
+!/themes/rust/wallpapers/03-mile-zero.png
+!/themes/void/wallpapers/01-parallax.png
+!/themes/void/wallpapers/02-event-tide.png
+!/themes/void/wallpapers/03-sounding.png
 
 # Runtime state that apps may write into the (symlinked) config dirs
 config/hypr/shaders/.compiled.cache.glsl

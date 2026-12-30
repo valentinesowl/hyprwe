@@ -31,7 +31,7 @@ GTK 3/4, Kvantum, starship, kdeglobals, hyprlock, SDDM) через шаблон�
 ├── wallpaper.png         # сгенерированные обои (genwall.py) — у шипованных трекается в git
 ├── wallpaper.gif         # (опц.) анимированные mesh-обои — их играет оболочка
 ├── preview.png           # отдельная карточка темы (genpreview.py)
-└── wallpapers/           # (опц.) твои фото/GIF — в .gitignore, не шипятся
+└── wallpapers/           # встроенная подборка обоев темы
 ```
 
 Обязателен только `theme.toml`. `wallpaper.png`/`preview.png` генерируются (см. ниже).
@@ -275,10 +275,11 @@ hwe theme apply mytheme          # или интерактивно: hwe theme pi
   узором. Команда `just previews` обновляет карточки через `scripts/genpreview.py`.
   Для галереи в README команда `just gallery` берёт скриншоты из
   [assets/screenshots](../assets/screenshots/).
-- Свои фото/GIF: положи в `~/.config/hwe/themes/<name>/wallpapers/` — они появятся в
-  `hwe wall pick` рядом со сгенерированными и останутся вне клона. Старый каталог
-  `themes/<name>/wallpapers/` тоже поддерживается. Активный выбор сохраняется рядом
-  в `.current_wallpaper`.
+- В каждой встроенной теме есть [три изображения](../assets/wallpaper-previews/README.md)
+  в `themes/<name>/wallpapers/`. Остальные файлы в этих папках Git игнорирует.
+- Личные фотографии и GIF храни в `~/.config/hwe/themes/<name>/wallpapers/`.
+  Оба меню показывают их рядом со встроенными обоями. Выбор сохраняется в файле
+  `.current_wallpaper` в той же личной папке.
 
 ## Как это устроено под капотом
 

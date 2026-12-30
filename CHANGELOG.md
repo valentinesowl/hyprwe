@@ -9,11 +9,34 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+## [3.5.1] — 2026-12-30
+
+[Browse all 36 wallpapers](https://github.com/valentinesowl/hyprwe/blob/v3.5.1/assets/wallpaper-previews/README.md) · [Watch the desktop demo](https://github.com/valentinesowl/hyprwe/blob/v3.5.1/assets/demo.mp4?raw=true)
+
 ### Added
 
+- Each of the 12 built-in themes now comes with three wallpapers. **World**
+  takes you into a scene, **Matter** explores a texture, and **Silence**
+  leaves room for your windows. Press **Super+Shift+T** and use **←/→**
+  to preview the collection, or **Super+Shift+W** to browse the current theme.
 - Run `hwe demo` in your terminal to see the hyprwe logo, animated wave and
   palette from the desktop gallery in your current theme. Press `q` or
   `Ctrl+C` to return to the shell.
+- The Zsh alias `xcp` sends standard input to the Wayland clipboard via `wl-copy`.
+
+### Changed
+
+- Your saved wallpaper still takes priority. Without a saved choice, hyprwe
+  uses the theme’s animated default when supported, then the first numbered
+  artwork, then the generated background. Personal images in
+  `~/.config/hwe/themes/<name>/wallpapers/` appear beside the built-in collection.
+- Both READMEs now play the desktop demo inline and show a static cover
+  when reduced motion is enabled.
+
+### Fixed
+
+- Mocha’s drifting lights now fade smoothly across the wallpaper and theme
+  preview. The square edges around them are gone.
 
 ## [3.5.0] — 2026-12-30
 
@@ -963,7 +986,8 @@ to it only ship in 2.0.0.
   that environment's uninstaller. If the login screen looks foreign after
   `hwe theme sddm`, look at what is in that directory.
 
-[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.5.1...HEAD
+[3.5.1]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.5.1
 [3.5.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.5.0
 [3.4.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.4.0
 [3.3.1]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.3.1

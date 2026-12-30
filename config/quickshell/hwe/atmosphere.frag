@@ -31,6 +31,31 @@ float haze(vec2 p) {
 }
 float g(float x) { return exp(-x*x); }
 
+vec2 glintCenter(vec2 cell) {
+    return .18 + .64 * vec2(hash(cell + 7.), hash(cell - 2.));
+}
+
+// Mocha's broad halos cross cell boundaries. Fade each one radially to
+// zero within one cell radius so the 3x3 neighbourhood is sufficient.
+float mochaLights(vec2 q) {
+    vec2 base = floor(q), local = fract(q);
+    float light = 0.;
+    for (int j = -1; j <= 1; ++j) {
+        for (int i = -1; i <= 1; ++i) {
+            vec2 offset = vec2(i, j);
+            vec2 cell = base + offset;
+            float h = hash(cell);
+            if (h <= .42) continue;
+            float dist = length(local - offset - glintCenter(cell));
+            if (dist >= 1.) continue;
+            float r = dist / .23;
+            float halo = .22 * g(r * .27) + .76 * g(r);
+            light += smoothstep(.42, .93, h) * halo * (1. - smoothstep(.5, 1., dist));
+        }
+    }
+    return light;
+}
+
 void main() {
     vec2 p = qt_TexCoord0;
     float x=p.x, y=p.y, t=seconds;
@@ -85,20 +110,22 @@ void main() {
     } else if (m==12) {
         a=.16*smoothstep(-.3,.4,sin((x-y*.29)*42.))*(1.-y);
     }
-    if (neonMenu || (m!=2 && m!=5 && m<=10)) {
+    if (m==10) {
+        a += .13 * mochaLights(vec2(x * aspect, y + .008 * t) * 5.);
+    } else if (neonMenu || (m!=2 && m!=5 && m<10)) {
         vec2 q=vec2(x*aspect,y);
         if (neonMenu) q.x+=q.y*.27;
         q.y+=t*(neonMenu?-.18:m==7?.05:m==4?-.024:.008);
-        q*=m==10?5.:m==1?9.:14.;
+        q*=m==1?9.:14.;
         vec2 cell=floor(q);
         float h=hash(cell);
-        vec2 d=fract(q)-.18-.64*vec2(hash(cell+7.),hash(cell-2.));
+        vec2 d=fract(q)-glintCenter(cell);
         if (neonMenu) d.y*=.12;
         if (m==7) d.y*=.4;
-        float r=length(d)/(m==10?.23:.012+.016*h);
+        float r=length(d)/(.012+.016*h);
         float glint=smoothstep(.42,.93,h)*(.22*g(r*.27)+.76*g(r));
         if (neonMenu) glint*=smoothstep(0.,.16,min(fract(q.y),1.-fract(q.y)));
-        a+=glint*(m==10?.13:m==1?.44:.68);
+        a+=glint*(m==1?.44:.68);
     }
     // Leave the band and the level indicators' contrast samples intact.
     float mask=smoothstep(.04,.12,y)*mix(1.,1.-smoothstep(.84,1.,x),desktop);

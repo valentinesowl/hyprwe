@@ -68,12 +68,21 @@ def test_only_our_own_directories_are_tracked(tracked):
     )
 
 
-def test_no_photo_wallpaper_libraries_are_tracked(tracked):
-    """themes/<name>/wallpapers/ holds personal, likely third-party-copyrighted
-    photos. The generated themes/<name>/wallpaper.png IS ours and is tracked."""
-    photos = [p for p in tracked if len(p.parts) > 2 and p.parts[0] == "themes"
-              and p.parts[2] == "wallpapers"]
-    assert photos == [], f"photo library tracked: {[str(p) for p in photos]}"
+def test_no_photo_wallpaper_libraries_are_tracked(repo, tracked):
+    """Older checkouts may have private photos alongside the bundled artwork.
+    Even a forced git add must match a literal path in the allowlist."""
+    allowed = {Path(line[2:]) for line in (repo / ".gitignore").read_text().splitlines()
+               if line.startswith("!/themes/") and "/wallpapers/" in line}
+    bundled = {p for p in tracked if len(p.parts) > 2 and p.parts[0] == "themes"
+               and p.parts[2] == "wallpapers"}
+    assert not bundled - allowed, f"photo library tracked: {sorted(bundled - allowed)}"
+
+    gallery = repo / "assets/wallpaper-previews"
+    markdown = (gallery / "README.md").read_text()
+    for path in allowed:
+        assert path.suffix == ".png" and (repo / path).is_file()
+        assert (gallery / path.with_suffix(".webp").name).is_file()
+        assert f"](../../{path})" in markdown
 
 
 # ── generated files must not be tracked ───────────────────────────────────

@@ -32,7 +32,7 @@ for yourself without touching the repo. The path to your own root is overridden 
 ├── wallpaper.png         # generated wallpaper (genwall.py) — tracked in git for shipped themes
 ├── wallpaper.gif         # (opt.) animated mesh wallpaper — the shell plays it
 ├── preview.png           # standalone theme card (genpreview.py)
-└── wallpapers/           # (opt.) your own photos/GIFs — in .gitignore, not shipped
+└── wallpapers/           # bundled artwork for this theme
 ```
 
 Only `theme.toml` is required. `wallpaper.png`/`preview.png` are generated (see below).
@@ -277,10 +277,11 @@ You don't have to edit a single template or a single config — only `theme.toml
   motif. Run `just previews` to regenerate the cards with `scripts/genpreview.py`.
   The README gallery uses screenshots from [assets/screenshots](../assets/screenshots/).
   Run `just gallery` to rebuild it.
-- Your own photos/GIFs: drop them into `~/.config/hwe/themes/<name>/wallpapers/` — they show
-  up in `hwe wall pick` next to the generated ones and stay outside the checkout. The legacy
-  `themes/<name>/wallpapers/` directory is still supported. The active choice is remembered
-  beside them in `.current_wallpaper`.
+- Each shipped theme includes [three wallpapers](../assets/wallpaper-previews/README.md)
+  in `themes/<name>/wallpapers/`. Git ignores extra files in these directories.
+- Keep personal photos and GIFs in `~/.config/hwe/themes/<name>/wallpapers/`.
+  Both pickers show them alongside the bundled artwork. The file `.current_wallpaper`
+  in this personal directory remembers your choice.
 
 ## How it works under the hood
 

@@ -33,7 +33,7 @@ ${C_BOLD}Actions:${C_RESET}
   ${C_CYAN}restore${C_RESET}          Start awww/hyprpaper + apply the active wallpaper (autostart)
 
 Drop your own photos/GIFs into ${C_DIM}~/.config/hwe/themes/<name>/wallpapers/${C_RESET}
-and they appear here alongside the theme's generated wallpaper.
+and they appear here alongside the theme's built-in wallpapers.
 EOF
 }
 
@@ -99,7 +99,8 @@ _wall_remembered() {
     cat "$marker" 2>/dev/null || true
 }
 
-# Prefer a theme's animated default only when its renderer is available.
+# Keep saved choices and supported animated defaults ahead of the theme's
+# numbered artwork. Themes without a collection still have the generated PNG.
 _wall_default() {
     local dir; dir="$(_theme_dir "$1")" || return 1
     local p; p="$(_wall_remembered "$1" "${2:-}")"
@@ -111,9 +112,14 @@ _wall_default() {
     fi
     if command -v awww >/dev/null 2>&1 && [[ -f "$dir/wallpaper.gif" ]]; then
         printf '%s\n' "$dir/wallpaper.gif"
-    else
-        printf '%s\n' "$dir/wallpaper.png"
+        return 0
     fi
+    for p in "$dir"/wallpapers/0[123]-*.png; do
+        [[ -f "$p" ]] || continue
+        printf '%s\n' "$p"
+        return 0
+    done
+    printf '%s\n' "$dir/wallpaper.png"
 }
 
 # A friendly label for a wallpaper path (the generated one reads as such, in
