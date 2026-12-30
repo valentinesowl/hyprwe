@@ -71,8 +71,12 @@ _center_terminal() {
     local title="$1"
     shift
     need kitty kitty || return 1
-    kitty --title "$title" --hold -e env "HWE_ASSUME_YES=${HWE_ASSUME_YES:-0}" \
-        "$HWE_ROOT/bin/hwe" "$@"
+    local -a pass=("HWE_ASSUME_YES=${HWE_ASSUME_YES:-0}")
+    if [[ -n "${HWE_EXPECTED_VM:-}" ]]; then
+        pass+=("HWE_EXPECTED_VM=$HWE_EXPECTED_VM" "HWE_VM_NAME=$HWE_VM_NAME"
+               "HWE_VM_DISTRO=$HWE_VM_DISTRO" "HWE_LIBVIRT_URI=$HWE_LIBVIRT_URI")
+    fi
+    kitty --title "$title" --hold -e env "${pass[@]}" "$HWE_ROOT/bin/hwe" "$@"
 }
 
 _center_capture() {
@@ -222,6 +226,29 @@ _center_system() {
     esac
 }
 
+# Pin both name and identity across the dialog and the separate terminal process.
+_center_vm_change() (
+    # shellcheck source=lib/vm.sh
+    source "$HWE_ROOT/lib/vm.sh"
+    local action="$1" uuid detail
+    local -a args=()
+    if [[ "$action" == destroy ]]; then
+        _vm_resolve_target destroy || return 1
+        detail="The VM and its disks will be deleted"
+    else
+        args=(--uncommitted)
+        detail="Its current disks will be replaced"
+    fi
+    if ! uuid="$(_vm_uuid)"; then
+        if [[ "$action" != rebuild ]] || ! _vm_absent; then err "cannot identify $HWE_VM_NAME"; return 1; fi
+        uuid=absent
+        detail="Create a new VM from this working tree"
+    fi
+    _center_confirm "${action^} VM '$HWE_VM_NAME'?" "$detail · $uuid" || return 0
+    export HWE_VM_NAME HWE_VM_DISTRO HWE_LIBVIRT_URI
+    HWE_EXPECTED_VM="$uuid" HWE_ASSUME_YES=1 _center_terminal "hyprwe · $action VM" vm "$action" "${args[@]}"
+)
+
 _center_vm() {
     local choice distro="${HWE_VM_DISTRO:-arch}"
     choice="$(_center_menu "Virtual machines" \
@@ -238,14 +265,8 @@ _center_vm() {
         1) _center_terminal "hyprwe · VM from commit" vm up ;;
         2) _center_terminal "hyprwe · VM rehearsal" vm up --uncommitted ;;
         3) _center_terminal "hyprwe · VM SSH" vm ssh ;;
-        4)
-            _center_confirm "Rebuild the $distro VM?" "Its current disks will be replaced" || return 0
-            HWE_ASSUME_YES=1 _center_terminal "hyprwe · rebuild VM" vm rebuild --uncommitted
-            ;;
-        5)
-            _center_confirm "Destroy the $distro VM?" "The VM and its disks will be deleted" || return 0
-            HWE_ASSUME_YES=1 _center_terminal "hyprwe · destroy VM" vm destroy
-            ;;
+        4) _center_vm_change rebuild ;;
+        5) _center_vm_change destroy ;;
         6) _center_root ;;
     esac
 }

@@ -10,16 +10,22 @@
 # A clean result: no output at all, or a build that says so in words rather than
 # emptily. Shared with doctor so both entry points reach the same verdict.
 _hypr_config_clean() {
-    [[ -z "$1" || "$1" == *"no errors"* ]]
+    [[ -z "$1" || "$1" == "no errors" ]]
 }
 
 _hypr_config_errors() {
     local ipc="" verified=""
     if command -v hyprctl >/dev/null 2>&1 && _hypr_session_env; then
-        ipc="$(hyprctl configerrors 2>/dev/null || true)"
+        if ! ipc="$(hyprctl configerrors 2>/dev/null)"; then
+            ipc="hyprctl configerrors failed: $ipc"
+        elif _hypr_config_clean "$ipc"; then
+            ipc=""
+        fi
     fi
     if command -v Hyprland >/dev/null 2>&1; then
-        verified="$(_hypr_verify_config || true)"
+        if ! verified="$(_hypr_verify_config)"; then
+            verified="Hyprland verification failed: $verified"
+        fi
     fi
     printf '%s\n' "$ipc" "$verified" | sed '/^[[:space:]]*$/d' | awk '!seen[$0]++'
 }

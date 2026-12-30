@@ -75,3 +75,19 @@ setup() {
     assert_output --partial "notify:error|Session save failed|Snapshot '3'"
     refute_output --partial "notify:success"
 }
+
+@test "shortened options and declined clears preserve a populated store" {
+    mkdir -p "$HWE_SESSION_DIR"
+    local file="$HWE_SESSION_DIR/work.json"
+    echo '{"version":1,"name":"work","windows":[],"monitors":[],"workspaces":[]}' > "$file"
+    for opt in --a --al; do
+        run hwe session clear "$opt" </dev/null
+        assert_failure
+        [ -f "$file" ]
+    done
+    unset HWE_ASSUME_YES
+    run hwe session clear --all </dev/null
+    [ -f "$file" ]
+    run hwe session clear --all <<<n
+    [ -f "$file" ]
+}

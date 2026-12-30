@@ -61,7 +61,7 @@ runcmd:
     # HWE_HYPR_SOURCE carries the host's choice of compositor source into the
     # guest. It is passed separately from HWE_ASSUME_YES on purpose: the blanket
     # yes answers prompts, it does not extend trust to a third-party archive.
-    sudo -u @@USER@@ env HWE_ASSUME_YES=1 HWE_UNATTENDED=1 \
+    sudo -u @@USER@@ env HWE_ASSUME_YES=1 HWE_UNATTENDED=1 HWE_VM_AUTOLOGIN=1 \
       HWE_HYPR_SOURCE='@@HYPR_SOURCE@@' \
       /home/@@USER@@/hwe/bin/hwe install
     install -m 0644 /dev/null /var/lib/hwe-provisioned

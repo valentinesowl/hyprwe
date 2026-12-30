@@ -40,7 +40,11 @@ session_main() {
                 fi
             else
                 local rc=$?
-                notify error "Session $action failed" "Snapshot '$1' · run 'hwe doctor'"
+                if [[ "$action" == restore && $rc == 3 ]]; then
+                    notify warning "Session partially restored" "Snapshot '$1' · some windows are missing"
+                else
+                    notify error "Session $action failed" "Snapshot '$1' · run 'hwe doctor'"
+                fi
                 return "$rc"
             fi
             ;;
@@ -50,6 +54,10 @@ session_main() {
             ;;
         clear)
             [[ $# -eq 1 ]] || { err "hwe session clear requires a name or --all"; _session_usage; return 1; }
+            if [[ "$1" != --all && ! "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+                err "invalid session name or flag: $1"
+                return 1
+            fi
             if [[ "$1" == --all ]]; then
                 confirm "Delete every saved HWE session?" || { info "cancelled"; return 0; }
             fi

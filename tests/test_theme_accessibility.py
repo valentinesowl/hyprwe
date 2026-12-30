@@ -68,7 +68,11 @@ def test_the_band_shows_what_the_keys_change(repo):
     assert "visible: field.layouts.length > 1" in field
     assert 'Quickshell.shellDir + "/updates.py"' in status
     assert "visible: st.updates > 0" in status
-    assert 'onClicked: st.levels.toggleMute("vol")' in status
+    volume = status.split("id: volIcon", 1)[1].split("\n    }", 1)[0]
+    assert "acceptedButtons: Qt.LeftButton | Qt.RightButton" in volume
+    assert 'if (m.button === Qt.LeftButton) Quickshell.execDetached(["pavucontrol", "--tab=3"])' in volume
+    assert 'else if (m.button === Qt.RightButton) st.levels.toggleMute("vol")' in volume
+    assert 'st.levels.step("vol", w.angleDelta.y > 0 ? 0.05 : -0.05)' in volume
     assert 'ev.name === "submap"' in mode
     assert '1–9 save  ·  shift 1–9 restore  ·  esc' in mode  # noqa: RUF001 — the on-screen dash
 

@@ -49,6 +49,7 @@ ShellRoot {
     IpcHandler {
         target: "picker"
         function ping(): void {}
+        function pending(path: string): bool { return hwePicker.waiting && hwePicker.replyPath === path }
         function open(path: string): void { hwePicker.openSpec(path) }
         function apps(): void { hwePicker.openApps() }
         function close(): void { hwePicker.dismiss() }
@@ -71,7 +72,7 @@ ShellRoot {
     IpcHandler {
         target: "fog"
         // answer the notice on screen (Super+Enter): its underlined word
-        function answer(): void { for (const f of fields.instances) f.answer() }
+        function answer(): void { root.fieldNow()?.answer() }
         // long work on the line (`hwe update`): progress <label> <0..100> …; progressdone <text>
         function progress(label: string, pct: int): void { root.fieldNow()?.progress(label, pct) }
         function progressdone(text: string): void { root.fieldNow()?.progressDone(text) }

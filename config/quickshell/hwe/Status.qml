@@ -10,8 +10,8 @@
 //                  rest. A device paired without a saved key (Blueman's Connect does
 //                  that) links but BlueZ drops its input: it says "pair again". Codes
 //                  are asked by blueman-applet's agent (it stays in the tray).
-//   sound        — scroll: volume ±5%, click: mute      } both surface the right edge
-//   brightness   — scroll: ±5%                          } (Levels.touched)
+//   sound        — click: mixer (output devices), right-click: mute, scroll: volume ±5%
+//   brightness   — scroll: ±5% (both wheels surface the right edge via Levels.touched)
 //   moon         — click: night light on/off (hwe sunset); accent while on
 // Numbers appear only when they matter (battery < 30%).
 // Some icons exist only while something happens: the microphone while an application
@@ -296,9 +296,12 @@ Row {
         MouseArea {
             anchors.fill: parent
             anchors.margins: -4
-            acceptedButtons: Qt.LeftButton
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
-            onClicked: st.levels.toggleMute("vol")
+            onClicked: (m) => {
+                if (m.button === Qt.LeftButton) Quickshell.execDetached(["pavucontrol", "--tab=3"])
+                else if (m.button === Qt.RightButton) st.levels.toggleMute("vol")
+            }
             onWheel: (w) => st.levels.step("vol", w.angleDelta.y > 0 ? 0.05 : -0.05)
         }
     }

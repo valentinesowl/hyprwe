@@ -156,6 +156,72 @@ _hwe_state_set() {
     mv -f "$tmp" "$HWE_STATE_FILE"
 }
 
+# Track the exact backup beside each managed destination. Preserve the link
+# itself, including relative and dangling links. Never follow it during backup.
+_hwe_link_record() {
+    local key
+    key="$(printf '%s' "$1" | sha256sum)" || return 1
+    printf '%s/hwe/links/%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}" "${key%% *}"
+}
+
+_hwe_link() (
+    local src="$1" dst="$2" tmp record backup="" id=none
+    [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]] && return 0
+    record="$(_hwe_link_record "$dst")" || return 1
+    mkdir -p "${dst%/*}" "${record%/*}" || return 1
+    tmp="$(mktemp -d "${dst%/*}/.hwe-link.XXXXXXXX")" || return 1
+    trap 'rm -f -- "$tmp/link"; rmdir "$tmp"' EXIT
+    ln -sT -- "$src" "$tmp/link" || return 1
+    if [[ -e "$dst" || -L "$dst" ]]; then
+        id="${tmp##*.}"
+        backup="$dst.hwe-bak.$id"
+        [[ ! -e "$backup" && ! -L "$backup" ]] || return 1
+        mv -T -- "$dst" "$backup" || return 1
+        warn "backed up $dst to $backup"
+    fi
+    if ! mv -T -- "$tmp/link" "$dst" || ! printf '%s\n' "$id" > "$record"; then
+        if [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]]; then rm -f -- "$dst"; fi
+        if [[ -n "$backup" ]]; then mv -T -- "$backup" "$dst" || err "restore $dst from $backup"; fi
+        return 1
+    fi
+    info "linked $dst"
+)
+
+_hwe_unlink() {
+    local src="$1" dst="$2" record id backup=""
+    [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]] || return 0
+    record="$(_hwe_link_record "$dst")" || return 1
+    if [[ -f "$record" ]]; then
+        read -r id < "$record" || return 1
+        [[ "$id" =~ ^[[:alnum:]]+$ ]] || return 1
+        if [[ "$id" != none ]]; then
+            backup="$dst.hwe-bak.$id"
+            [[ -e "$backup" || -L "$backup" ]] || { err "missing backup $backup"; return 1; }
+        fi
+    else
+        # Older installs only used PID suffixes. Never guess between backups.
+        local -a legacy=("$dst".hwe-bak.[0-9]*)
+        if (( ${#legacy[@]} > 1 )); then
+            err "several legacy backups for $dst — choose one manually"
+            return 1
+        elif (( ${#legacy[@]} == 1 )) && [[ "${legacy[0]##*.}" =~ ^[0-9]+$ ]]; then
+            backup="${legacy[0]}"
+        fi
+    fi
+    rm -f -- "$dst" || return 1
+    if [[ -n "$backup" ]]; then
+        mv -T -- "$backup" "$dst" || { err "restore $dst from $backup"; return 1; }
+        info "restored $dst"
+    fi
+    rm -f -- "$record"
+}
+
+_hwe_color_scheme() {
+    local src="$HWE_ROOT/config/color-schemes/HWE.colors"
+    [[ -f "$src" || "$1" == _hwe_unlink ]] || return 0
+    "$1" "$src" "${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/HWE.colors"
+}
+
 # --- Themes ---------------------------------------------------------------
 # Themes live in two roots: the ones HWE ships (repo themes/, tracked by git) and
 # your own (XDG data dir). Keeping yours OUT of the repo is the point: nothing

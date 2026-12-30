@@ -58,6 +58,40 @@ def atomic_json(path: Path, data: dict[str, Any]) -> None:
     atomic_text(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 
+def valid_snapshot(data: Any, name: str) -> bool:
+    if not isinstance(data, dict) or data.get("version") != SCHEMA_VERSION or data.get("name") != name:
+        return False
+    if not isinstance(data.get("saved_at", ""), str) or not isinstance(data.get("active_workspace", ""), str):
+        return False
+    for group in ("windows", "workspaces", "monitors"):
+        if not isinstance(data.get(group), list) or not all(isinstance(item, dict) for item in data[group]):
+            return False
+    active = data.get("active_window")
+    if active is not None and (type(active) is not int or not 0 <= active < len(data["windows"])):
+        return False
+    for monitor in data["monitors"]:
+        if not isinstance(monitor.get("name"), str):
+            return False
+        if any(type(monitor.get(k)) is not int for k in ("x", "y", "width", "height")):
+            return False
+    for workspace in data["workspaces"]:
+        if not all(isinstance(workspace.get(k), str) for k in ("name", "monitor")):
+            return False
+    for window in data["windows"]:
+        if not all(isinstance(window.get(k), str) for k in ("class", "workspace", "monitor")):
+            return False
+        for key in ("at", "size"):
+            pair = window.get(key)
+            if not isinstance(pair, list) or len(pair) != 2 or any(type(n) is not int for n in pair):
+                return False
+        command = window.get("command")
+        if not isinstance(command, list) or not all(isinstance(arg, str) and "\x00" not in arg for arg in command):
+            return False
+        if type(window.get("fullscreen", 0)) is not int:
+            return False
+    return True
+
+
 class Store:
     def __init__(self, root: Path):
         self.root = root
@@ -78,12 +112,10 @@ class Store:
             raise SessionError(f"session not found: {name}")
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
+        except (OSError, ValueError) as error:
             raise SessionError(f"cannot read session {name!r}: {error}") from error
-        if data.get("version") != SCHEMA_VERSION or not isinstance(data.get("windows"), list):
+        if not valid_snapshot(data, name):
             raise SessionError(f"session {name!r} has an unsupported or invalid format")
-        if not isinstance(data.get("workspaces"), list) or not isinstance(data.get("monitors"), list):
-            raise SessionError(f"session {name!r} is incomplete")
         return data
 
     def list(self) -> list[dict[str, Any]]:
@@ -92,7 +124,10 @@ class Store:
         result = []
         for path in sorted(self.root.glob("*.json")):
             if valid_name(path.stem):
-                result.append(self.load(path.stem))
+                try:
+                    result.append(self.load(path.stem))
+                except SessionError as error:
+                    print(f"warning: {error}", file=sys.stderr)
         return result
 
     def clear(self, name: str) -> bool:
@@ -103,10 +138,8 @@ class Store:
         return True
 
     def clear_all(self) -> int:
-        snapshots = self.list()
-        for snapshot in snapshots:
-            self.clear(snapshot["name"])
-        return len(snapshots)
+        # A damaged file cannot redirect deletion to a different snapshot.
+        return sum(self.clear(path.stem) for path in self.root.glob("*.json") if valid_name(path.stem))
 
 
 def command_for(client: dict[str, Any], proc: Path = Path("/proc")) -> list[str]:
@@ -363,6 +396,8 @@ def restore_session(
         sleep(0.2)
         matches = match_windows(saved, hypr.query("clients"))
 
+    if not matches:
+        raise SessionError("no windows could be restored")
     for index, client in matches.items():
         window = saved[index]
         target = selector(client)
@@ -419,7 +454,7 @@ def print_list(snapshots: list[dict[str, Any]]) -> None:
         print("  ".join(value.ljust(widths[i]) for i, value in enumerate(row)).rstrip())
 
 
-def run(args: argparse.Namespace, store: Store, hypr: Hyprctl) -> None:
+def run(args: argparse.Namespace, store: Store, hypr: Hyprctl) -> int | None:
     if args.action == "save":
         store.path(args.name)
         snapshot = make_snapshot(
@@ -466,6 +501,8 @@ def run(args: argparse.Namespace, store: Store, hypr: Hyprctl) -> None:
     print(f"restored session {args.name!r}: {result['restored']} window(s)")
     if result["missing"]:
         print(f"missing: {len(result['missing'])} window(s)", file=sys.stderr)
+        return 3
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -475,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
         sub = subparsers.add_parser(action)
         sub.add_argument("name")
     subparsers.add_parser("list")
-    clear = subparsers.add_parser("clear")
+    clear = subparsers.add_parser("clear", allow_abbrev=False)
     clear.add_argument("name", nargs="?", default="")
     clear.add_argument("--all", action="store_true")
     args = parser.parse_args(argv)
@@ -483,11 +520,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("clear requires exactly one name or --all")
 
     try:
-        run(args, Store(default_store()), Hyprctl())
+        return run(args, Store(default_store()), Hyprctl()) or 0
     except (SessionError, OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    return 0
 
 
 if __name__ == "__main__":

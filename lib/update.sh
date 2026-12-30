@@ -2,7 +2,7 @@
 # lib/update.sh — `hwe update`: reconcile this machine with the repo.
 #
 # The counterpart to `hwe doctor host`: doctor DETECTS drift, update FIXES it.
-#   1. git pull --ff-only   (safe: aborts on a dirty tree or a non-ff history —
+#   1. fetch, check compatibility and fast-forward only (abort on dirty or divergent trees —
 #                            you drive real merges/rebases, update never guesses)
 #      — if the pull moved HEAD, re-exec the pulled bin/hwe once, so the steps
 #        below always run the code of the commit they are laying down
@@ -39,6 +39,7 @@ HWE_INSTALL_STANDALONE=1 source "$HWE_ROOT/provision/guest-install.sh"
 source "$HWE_ROOT/lib/shell.sh"
 
 update_main() {
+    [[ $# -le 1 ]] || { err "update accepts at most one flag"; return 1; }
     local check=0
     case "${1:-}" in
         --check|-n) check=1 ;;
@@ -87,7 +88,9 @@ EOF
     # said on the line too. An exec (the re-exec below) runs no trap: the pulled
     # CLI sets its own.
     trap '_update_progress_done "update stopped · see the terminal"' EXIT
-    _update_pull || return 1
+    if [[ -z "${HWE_UPDATE_REEXECED:-}" ]]; then
+        _update_pull || return 1
+    fi
     head_after="$(git -C "$HWE_ROOT" rev-parse HEAD 2>/dev/null || true)"
     _update_progress 20
 
@@ -98,16 +101,13 @@ EOF
     # the user-layer guarantee the comment below promises in exactly the release
     # that adds a skeleton file. So when the pull moved HEAD, hand the rest of
     # the run to the freshly pulled CLI and let the new commit reconcile itself.
-    # The guard stops a loop if upstream advances again between the two pulls;
-    # that rare race reconciles one commit behind and heals on the next update.
+    # Never fetch another unchecked revision after the restart.
     if [[ "$head_after" != "$head_before" && -z "${HWE_UPDATE_REEXECED:-}" ]]; then
         log "Repo advanced — restarting with the updated code"
         HWE_UPDATE_REEXECED=1 exec "$HWE_ROOT/bin/hwe" update
     fi
 
-    # The pulled CLI has re-exec'd by this point, but nothing on the live machine
-    # has changed yet. Refuse an old compositor or an unconverted personal file
-    # before deploying any part of the Lua-only configuration.
+    # Also check an unchanged checkout, and updates started by older releases.
     _hypr_require_installed || return 1
     _user_layer_lua_preflight || return 1
 
@@ -203,13 +203,43 @@ _update_pull() {
         return 1
     fi
 
-    log "Pulling $branch (fast-forward only) from $upstream"
-    if ! run git -C "$HWE_ROOT" pull --ff-only; then
+    local target before
+    before="$(git -C "$HWE_ROOT" rev-parse HEAD)" || return 1
+    log "Fetching $upstream for $branch"
+    run git -C "$HWE_ROOT" fetch || return 1
+    target="$(git -C "$HWE_ROOT" rev-parse --verify '@{upstream}^{commit}')" || return 1
+    git -C "$HWE_ROOT" merge-base --is-ancestor "$target" "$before" && return 0
+    if ! git -C "$HWE_ROOT" merge-base --is-ancestor "$before" "$target"; then
         err "cannot fast-forward — $branch has diverged from $upstream"
         info "reconcile it yourself (git rebase / git merge), then re-run hwe update"
         return 1
     fi
+    _update_candidate "$target" || return 1
+    if [[ "$(git -C "$HWE_ROOT" rev-parse HEAD)" != "$before" ||
+          "$(git -C "$HWE_ROOT" symbolic-ref --short HEAD)" != "$branch" ]] ||
+        ! git -C "$HWE_ROOT" diff --quiet HEAD --; then
+        err "checkout changed during preflight — re-run hwe update"
+        return 1
+    fi
+    run git -C "$HWE_ROOT" merge --ff-only "$target"
 }
+
+# The config links point straight into this tree. Check the incoming version
+# before moving even a single live file.
+_update_candidate() (
+    local stage
+    stage="$(mktemp -d)" || return 1
+    trap 'rm -rf -- "$stage"' EXIT
+    git -C "$HWE_ROOT" archive "$1" | tar -xf - -C "$stage" || return 1
+    HWE_ROOT="$stage" HWE_USER_CONFIG="$HWE_USER_CONFIG" \
+        HWE_USER_SKEL="$stage/provision/userlayer" HWE_USER_SUMS="$stage/provision/userlayer.sums" \
+        bash -euo pipefail -c '
+            source "$HWE_ROOT/lib/common.sh"
+            source "$HWE_ROOT/provision/guest-install.sh"
+            _hypr_require_installed
+            _user_layer_lua_preflight
+        '
+)
 
 # Re-apply the currently-selected theme (regenerate every component and live
 # reload). No-op-safe if nothing is selected yet.

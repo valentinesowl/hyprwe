@@ -190,9 +190,9 @@ dirty_the_tree() {
         HWE_ROOT="$HWE_REPO_ROOT"
         source "$HWE_ROOT/lib/common.sh"
         source "$HWE_ROOT/lib/vm.sh"
-        _virsh() { return 0; }                 # the VM exists
+        _vm_uuid() { echo test-uuid; }
         vm_destroy_quiet() { echo DESTROYED; }
-        vm_up() { echo "UP $*"; }
+        _vm_provision() { vm_destroy_quiet "$1"; shift; echo "UP $*"; }
         HWE_ASSUME_YES=1 vm_rebuild feature-x
     '
     assert_success
@@ -206,7 +206,7 @@ dirty_the_tree() {
         HWE_ROOT="$HWE_REPO_ROOT"
         source "$HWE_ROOT/lib/common.sh"
         source "$HWE_ROOT/lib/vm.sh"
-        _virsh() { return 0; }                 # the VM exists
+        _vm_uuid() { echo test-uuid; }
         vm_destroy_quiet() { echo DESTROYED; }
         vm_up() { echo "UP $*"; }
         vm_rebuild feature-x </dev/null        # confirm hits EOF -> declines
@@ -223,7 +223,7 @@ dirty_the_tree() {
         HWE_ROOT="$HWE_REPO_ROOT"
         source "$HWE_ROOT/lib/common.sh"
         source "$HWE_ROOT/lib/vm.sh"
-        _virsh() { return 1; }                 # nothing exists
+        _virsh() { [[ $1 == list ]]; }
         vm_destroy_quiet() { echo DESTROYED; }
         vm_up() { echo "UP $*"; }
         vm_rebuild </dev/null
@@ -328,14 +328,17 @@ vm_failed_up() {
         source "$HWE_ROOT/lib/vm.sh"
         HWE_ROOT="$REPO"
         TMPDIR="$1"
-        _virsh() { return 1; }
+        HWE_POOL_DIR="$TMPDIR/pool"
+        _virsh() { [[ $1 == list ]]; }
+        _vm_acceleration() { echo "qemu qemu64"; }
+        _vm_osinfo_name() { echo archlinux; }
         _vm_ensure_ready() { :; }
         _vm_download_base() { :; }
         _vm_render_seed() { : > "$2/seed.iso"; printf "%s\n" "$2/seed.iso"; }
         _pool_prepare() { :; }
         _pool_put() { :; }
         qemu-img() { :; }
-        virt-install() { return 1; }
+        virt-install() { echo "virt-install failed"; return 1; }
         vm_up main
     ' _ "$1"
 }
@@ -343,6 +346,7 @@ vm_failed_up() {
 @test "a virt-install failure removes the temporary VM disk on EXIT" {
     run vm_failed_up "$BATS_TEST_TMPDIR"
     assert_failure
+    assert_output --partial "virt-install failed"
     run bash -c 'compgen -G "$1/hwe-vm.*"' _ "$BATS_TEST_TMPDIR"
     assert_failure
 }
@@ -375,8 +379,8 @@ vm_failed_up() {
             source "$HWE_ROOT/lib/common.sh"
             source "$HWE_ROOT/lib/vm.sh"
             _vm_collect_ssh_keys() { :; }
-            _vm_build_bundle() { :; }
-            xorriso() { :; }
+            _vm_build_bundle() { echo bundle > "$2"; }
+            xorriso() { echo iso > "$5"; }
             _vm_render_seed main "$2" >/dev/null
             cat "$2/cloud-init/user-data"
         ' _ "$distro" "$dir"

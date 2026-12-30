@@ -9,6 +9,28 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+## [3.4.0] — 2026-12-30
+
+### Changed
+
+- Left-click the sound icon to choose an output device in the mixer. Right-click
+  toggles mute. Scroll to adjust the volume in 5% steps.
+- Cached VM images must match their manifest and checksum. Rebuild local Ubuntu
+  images cached without a manifest.
+
+### Fixed
+
+- A failed Ubuntu guest unmount preserves the build directory. VM deletion checks the
+  confirmed UUID and storage paths. Rebuild prepares the replacement disk and seed first.
+- Image verification checks the signing key against the selected distribution's fingerprint.
+- Updates check compatibility before changing linked configs. Theme and installation
+  backups now preserve symlinks and KDE colour schemes. Shell rollback uses recorded state.
+- Arch install retries keep the current package databases. VM autologin requires explicit
+  provisioning. NVIDIA module detection ignores comments.
+- Session clearing requires the full option. Invalid snapshots and incomplete restores
+  report errors. Only the focused screen handles the notification shortcut.
+- Picker clients detect a lost request. The test jobs require both Node.js and Lua.
+
 ## [3.3.1] — 2026-12-19
 
 ### Fixed
@@ -907,7 +929,8 @@ to it only ship in 2.0.0.
   that environment's uninstaller. If the login screen looks foreign after
   `hwe theme sddm`, look at what is in that directory.
 
-[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.3.1...HEAD
+[Unreleased]: https://github.com/valentinesowl/hyprwe/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.4.0
 [3.3.1]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.3.1
 [3.3.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.3.0
 [3.2.0]: https://github.com/valentinesowl/hyprwe/releases/tag/v3.2.0

@@ -229,3 +229,16 @@ resolve_against() {
     [[ "$output" == *"no HWE VM exists yet"* ]]
     [[ "$output" == *"hwe vm up"* ]]
 }
+
+@test "an unrelated signer in a shared keyring cannot substitute for the pinned key" {
+    printf 'image\n' > "$BATS_TEST_TMPDIR/img.img"
+    make_signed_sums "$BATS_TEST_TMPDIR/img.img"
+    mkdir -m700 "$TEST_GNUPGHOME"
+    gpg --homedir "$TEST_GNUPGHOME" --batch --import "$TEST_KEYFILE"
+    TEST_KEYFILE="$HWE_ROOT/provision/ubuntu-cloudimage.asc"
+    TEST_FP=D2EB44626FDDC30B513D5BB71A5D6C4C7DB87C81
+    HWE_IMAGE_URL="https://example.invalid/img.img" \
+        run hwe_vm _vm_verify_sums "$BATS_TEST_TMPDIR/img.img" "$SUMS" "$SUMS.gpg"
+    assert_failure
+    assert_output --partial "not signed by the pinned"
+}

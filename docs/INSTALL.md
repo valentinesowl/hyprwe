@@ -24,7 +24,7 @@ What `hwe install` does:
 - installs `pkg/core.lst` + `pkg/dev.lst` from the distribution's repositories (on Ubuntu
   the names go through `pkg/map/apt.map`); on Arch, the AUR helper `yay` comes
   along (a `paru` you already have is kept) — AUR entries are skipped on Ubuntu, with a notice;
-- symlinks `config/*` into `~/.config`, **keeping** your previous configs beside them as `*.hwe-bak`;
+- symlinks `config/*` into `~/.config`, **keeping** your previous configs beside them as `*.hwe-bak.*`;
 - generates and applies the default theme (`mocha`);
 - makes `zsh` the login shell and enables NetworkManager + SDDM (the login screen).
 
@@ -61,8 +61,9 @@ generation detection guessed wrong. `hwe uninstall` does **not** roll that layer
 - **Unattended:** `HWE_ASSUME_YES=1` answers yes to every confirmation (install preflight,
   NVIDIA, package sync, VM teardown). It deliberately does **not** cover the PPA compositor
   consent (`HWE_HYPR_SOURCE=ppa`).
-- **Rollback:** `hwe uninstall` restores your previous configs from `*.hwe-bak` and offers to
-  revert the login shell (it asks first); packages and services stay in place.
+- **Rollback:** `hwe uninstall` restores your previous configs from `*.hwe-bak.*` and offers to
+  restore the recorded login shell if HWE changed it and you still use that shell.
+  Packages and services stay in place. Choose manually if several legacy backups exist.
 - Minor knobs: `NO_COLOR=1` disables colour output; `HWE_DEFAULT_THEME=<name>` sets which
   theme the install applies (default `mocha`).
 
@@ -107,7 +108,8 @@ hwe doctor vm         # host prerequisites for the VM workflow instead
 hwe doctor --report   # the same check as one paste-ready block for an issue
 ```
 
-`hwe update` pulls with `--ff-only` and stops if the tree is dirty or the history has
+`hwe update` fetches changes, checks Hyprland and the personal layer in a temporary copy,
+and fast-forwards to the checked commit. It stops if the tree is dirty or the history has
 diverged — it will never silently merge or stash your work. Then it relinks the configs,
 re-applies the current theme and offers to install packages that are missing from the
 lists. `hwe doctor` reports the same drift without touching anything: config symlinks,

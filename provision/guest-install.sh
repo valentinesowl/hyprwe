@@ -56,20 +56,8 @@ _install_user_packages() {
     _pm_install "${pkgs[@]}"
 }
 
-# Slow-mirror tolerant: --disable-download-timeout + retry against a refreshed
-# DB. Flaky mirrors were the #1 provisioning failure (a stalled .sig aborts all).
 _pacman_retry() {
-    local tries=0 max=3
-    while true; do
-        if run sudo pacman "$@" --noconfirm --disable-download-timeout; then
-            return 0
-        fi
-        tries=$((tries + 1))
-        [[ $tries -ge $max ]] && { err "pacman failed after $max attempts"; return 1; }
-        warn "pacman transaction failed — refreshing DBs and retrying ($tries/$max)"
-        sudo pacman -Syy --noconfirm --disable-download-timeout >/dev/null 2>&1 || true
-        sleep 3
-    done
+    _pm_retry sudo pacman "$@" --noconfirm --disable-download-timeout
 }
 
 # The AUR is Arch's. Elsewhere an aur.lst entry is simply not
@@ -306,39 +294,24 @@ _deploy_user_layer() {
     return 0
 }
 
-_deploy_configs() {
-    log "Deploying configs -> ~/.config (symlinked to the repo)"
-    local src dst name backup
-    mkdir -p "$HOME/.config"
+_config_links() {
+    local action="$1" src name
     for src in "$HWE_ROOT"/config/*/; do
         [[ -d "$src" ]] || continue
         name="$(basename "$src")"
-        _config_is_staging "$name" && continue   # build output, consumed elsewhere
-        dst="$HOME/.config/$name"
-        if [[ -L "$dst" ]]; then
-            rm -f "$dst"
-        elif [[ -e "$dst" ]]; then
-            backup="$dst.hwe-bak.$$"
-            warn "backing up existing ~/.config/$name -> $(basename "$backup")"
-            mv "$dst" "$backup"
-        fi
-        ln -sfn "${src%/}" "$dst"
-        info "linked ~/.config/$name"
+        _config_is_staging "$name" && continue
+        "$action" "${src%/}" "$HOME/.config/$name" || return 1
     done
-    # Loose top-level files (starship.toml, kdeglobals) live directly in
-    # ~/.config. Back up a pre-existing real kdeglobals (KDE writes its own).
     for src in "$HWE_ROOT"/config/*.toml "$HWE_ROOT"/config/*.conf "$HWE_ROOT"/config/kdeglobals; do
         [[ -f "$src" ]] || continue
-        dst="$HOME/.config/$(basename "$src")"
-        [[ -e "$dst" && ! -L "$dst" ]] && mv "$dst" "$dst.hwe-bak.$$"
-        ln -sfn "$src" "$dst"
+        "$action" "$src" "$HOME/.config/${src##*/}" || return 1
     done
-    # KDE colour scheme lives under XDG_DATA so kdeglobals' ColorScheme resolves.
-    if [[ -f "$HWE_ROOT/config/color-schemes/HWE.colors" ]]; then
-        mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes"
-        ln -sfn "$HWE_ROOT/config/color-schemes/HWE.colors" \
-            "${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/HWE.colors"
-    fi
+    _hwe_color_scheme "$action"
+}
+
+_deploy_configs() {
+    log "Deploying configs -> ~/.config (symlinked to the repo)"
+    _config_links _hwe_link
 }
 
 # Components the desktop shell replaced in HWE 3.0. Their tracked files left the
@@ -483,13 +456,20 @@ _installed_kernels() {
 # against a temp copy — no root, no real /etc. Status: 0 edited, 2 already there,
 # 1 no MODULES=() line to edit (unexpected layout — caller warns, doesn't guess).
 _mkinitcpio_add_nvidia_modules() {
-    local file="$1" mods='nvidia nvidia_modeset nvidia_uvm nvidia_drm'
-    grep -q 'nvidia_drm' "$file" 2>/dev/null && return 2
-    grep -qE '^MODULES=\(' "$file" 2>/dev/null || return 1
-    # Append inside the parens. A leading space in MODULES=( nvidia …) when the
-    # list was empty is harmless — mkinitcpio splits the line on whitespace.
-    sed -E -i "s/^(MODULES=\()(.*)(\))/\1\2 $mods\3/" "$file"
-    grep -q 'nvidia_drm' "$file"
+    local file="$1" line body module add=""
+    local -a lines
+    mapfile -t lines < <(grep -E '^[[:space:]]*MODULES(\+)?=' "$file")
+    [[ ${#lines[@]} == 1 ]] || return 1
+    line="${lines[0]}"
+    # Only a single literal array is safe to edit. Never evaluate shell syntax.
+    local pattern='^[[:space:]]*MODULES=\(([[:alnum:]_./?[:blank:]-]*)\)([[:blank:]]+#.*|[[:blank:]]*)$'
+    [[ "$line" =~ $pattern ]] || return 1
+    body="${BASH_REMATCH[1]}"
+    for module in nvidia nvidia_modeset nvidia_uvm nvidia_drm; do
+        [[ "$body" =~ (^|[[:blank:]])$module($|[[:blank:]]) ]] || add+=" $module"
+    done
+    [[ -n "$add" ]] || return 2
+    sed -i "/^[[:space:]]*MODULES=(/s/)/$add)/" "$file"
 }
 
 # Keep the initramfs rebuilt whenever the driver changes: a new module against a
@@ -624,12 +604,15 @@ _display_manager_unit() {
     basename "$(readlink -f "$alias")"
 }
 
-# Session entry point. VM/unattended → passwordless tty1 autologin (fast dev
-# loop); bare metal → SDDM greeter launching Hyprland via uwsm.
+# Only an explicitly provisioned guest gets passwordless console access.
+_vm_autologin_enabled() {
+    [[ "${HWE_VM_AUTOLOGIN:-0}" == 1 ]] && systemd-detect-virt --vm --quiet 2>/dev/null
+}
+
 _setup_login() {
-    if [[ "${HWE_UNATTENDED:-0}" == 1 ]] || systemd-detect-virt --quiet 2>/dev/null; then
+    if _vm_autologin_enabled; then
         _setup_autologin
-        return 0
+        return
     fi
     command -v sddm >/dev/null 2>&1 || {
         info "sddm not installed: no greeter (start Hyprland from a TTY with 'uwsm start hyprland.desktop')"
@@ -672,7 +655,7 @@ _update_login_screen() {
     esac
 }
 
-# Autologin on tty1 + start Hyprland — only inside the VM / unattended runs.
+# Autologin on tty1 + start Hyprland in a disposable guest.
 # Stand down any display manager that got itself enabled, so tty1 autologin is
 # actually reached. Only ever called on the VM path — on bare metal the greeter
 # is the intended login route and _setup_login handles it, carefully.
@@ -689,10 +672,7 @@ _autologin_disable_dm() {
 }
 
 _setup_autologin() {
-    [[ "${HWE_UNATTENDED:-0}" == 1 ]] || systemd-detect-virt --quiet 2>/dev/null || {
-        info "not in a VM: skipping tty1 autologin (add 'exec Hyprland' to ~/.bash_profile yourself)"
-        return 0
-    }
+    _vm_autologin_enabled || return 1
     local user; user="$(id -un)"
     log "Configuring tty1 autologin + Hyprland for '$user'"
 
@@ -700,7 +680,6 @@ _setup_autologin() {
     # Arch does not. So on Ubuntu a greeter can seize the login path just by
     # being pulled in — which is exactly what autologin exists to replace here.
     # In a VM tty1 is ours, so take it back explicitly rather than losing a race.
-    _autologin_disable_dm
 
     # agetty is /usr/bin on Arch and /usr/sbin on Debian/Ubuntu. Probe for it
     # instead of hardcoding: the unit's `-` prefix makes a missing binary a
@@ -715,16 +694,28 @@ _setup_autologin() {
         return 0
     fi
 
+    local dropin=/etc/systemd/system/getty@tty1.service.d/hwe-autologin.conf
+    if [[ -e "$dropin" || -L "$dropin" ]]; then
+        _autologin_unit "$agetty" "$user" | cmp -s - "$dropin" || {
+            err "existing $dropin differs — leaving it untouched"
+            return 1
+        }
+    fi
     run sudo install -d /etc/systemd/system/getty@tty1.service.d
-    # shellcheck disable=SC2016  # $TERM must reach the unit file LITERALLY —
-    # systemd expands it at boot; expanding it here would freeze in our own value.
-    printf '[Service]\nExecStart=\nExecStart=-%s --autologin %s --noclear %%I $TERM\n' "$agetty" "$user" \
-        | run sudo tee /etc/systemd/system/getty@tty1.service.d/autologin.conf >/dev/null
+    _autologin_unit "$agetty" "$user" | run sudo tee "$dropin" >/dev/null
+    _hwe_state_set autologin enabled
+    _autologin_disable_dm
     run sudo systemctl daemon-reload 2>/dev/null || true
 
     local prof="$HOME/.bash_profile"
     if ! grep -q 'HWE autostart' "$prof" 2>/dev/null; then
-        cat >> "$prof" <<'EOF'
+        _autologin_profile >> "$prof"
+        _hwe_state_set autologin_profile created
+    fi
+}
+
+_autologin_profile() {
+    cat <<'EOF'
 
 # HWE autostart — launch Hyprland on the first virtual terminal.
 # Prefer uwsm (proper systemd user session + env import); fall back to bare
@@ -737,8 +728,37 @@ if [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty)" = "/dev/tty1" ]; then
         exec Hyprland
     fi
 fi
+# End HWE autostart
 EOF
+}
+
+_autologin_unit() {
+    # shellcheck disable=SC2016  # systemd expands $TERM at boot
+    printf '[Service]\nExecStart=\nExecStart=-%s --autologin %s --noclear %%I $TERM\n' "$1" "$2"
+}
+
+_remove_autologin() {
+    [[ "$(_hwe_state_get autologin)" == enabled ]] || return 0
+    local dropin=/etc/systemd/system/getty@tty1.service.d/hwe-autologin.conf
+    local prof="$HOME/.bash_profile" bin
+    for bin in /usr/bin/agetty /usr/sbin/agetty /sbin/agetty; do
+        if _autologin_unit "$bin" "$(id -un)" | cmp -s - "$dropin"; then
+            run sudo rm -f "$dropin" || return 1
+            run sudo systemctl daemon-reload || return 1
+            break
+        fi
+    done
+    if [[ -f "$prof" && "$(_hwe_state_get autologin_profile)" == created ]]; then
+        local size
+        size="$(_autologin_profile | wc -c)"
+        if tail -c "$size" "$prof" | cmp -s - <(_autologin_profile); then
+            truncate -s "-$size" "$prof" || return 1
+            _hwe_state_set autologin_profile removed
+        else
+            warn "edited $prof — leaving the autostart block for manual review"
+        fi
     fi
+    _hwe_state_set autologin removed
 }
 
 _hwe_zshenv_begin='# >>> HWE zsh >>>'
@@ -847,24 +867,52 @@ _setup_shell() {
 
     # usermod (root) is more reliable than chsh in a non-interactive context
     # (PAM quirks silently no-op'd chsh — the "kitty opened bash" bug). Verify.
-    if [[ "$(getent passwd "$user" | cut -d: -f7)" != "$zsh_bin" ]]; then
+    local previous record
+    previous="$(getent passwd "$user" | cut -d: -f7)"
+    record="${XDG_STATE_HOME:-$HOME/.local/state}/hwe/login-shell"
+    if [[ "$previous" != "$zsh_bin" ]]; then
+        [[ "$previous" == /* ]] || { err "cannot determine previous login shell"; return 1; }
+        mkdir -p "${record%/*}"
         log "Setting login shell to zsh for '$user'"
         run sudo usermod -s "$zsh_bin" "$user" \
             || run sudo chsh -s "$zsh_bin" "$user" \
             || warn "could not change login shell"
     fi
     if [[ "$(getent passwd "$user" | cut -d: -f7)" == "$zsh_bin" ]]; then
+        if [[ "$previous" != "$zsh_bin" ]]; then
+            printf '%s\n%s\n' "$previous" "$zsh_bin" > "$record"
+        fi
         ok "login shell is zsh"
     else
         warn "login shell is still $(getent passwd "$user" | cut -d: -f7) — terminals may open bash"
     fi
 }
 
+_restore_login_shell() {
+    local record="${XDG_STATE_HOME:-$HOME/.local/state}/hwe/login-shell"
+    [[ -f "$record" && "$(_hwe_state_get shell)" == zsh ]] || return 0
+    local user current
+    local -a saved
+    mapfile -t saved < "$record"
+    [[ ${#saved[@]} == 2 ]] || return 1
+    user="$(id -un)"
+    current="$(getent passwd "$user" | cut -d: -f7)" || return 1
+    [[ "$current" == "${saved[1]}" && "$current" == */zsh ]] || return 0
+    grep -Fxq -- "${saved[0]}" /etc/shells || { warn "previous shell is no longer registered"; return 0; }
+    confirm "Restore login shell to ${saved[0]}?" || return 0
+    run sudo usermod -s "${saved[0]}" "$user" || return 1
+    rm -f "$record"
+}
+
 # Put `hwe` on PATH so it works from the terminal and from keybinds
 # (e.g. SUPER+SHIFT+T -> `hwe theme pick`).
 _link_cli() {
     log "Linking hwe -> /usr/local/bin/hwe"
-    run sudo ln -sf "$HWE_ROOT/bin/hwe" /usr/local/bin/hwe
+    if [[ -e /usr/local/bin/hwe && ! -L /usr/local/bin/hwe ]]; then
+        err "existing /usr/local/bin/hwe is not a symlink — leaving it untouched"
+        return 1
+    fi
+    run sudo ln -sfnT "$HWE_ROOT/bin/hwe" /usr/local/bin/hwe
 }
 
 # Images opened from Dolphin should just open, not prompt for an app each time.
@@ -943,6 +991,8 @@ _install_preflight() {
     [[ "$(_distro_family)" == pacman ]] && ! _aur_helper >/dev/null \
         && helper="
   • install yay, the AUR helper                         ${C_DIM}(yay-bin, built from the AUR)${C_RESET}"
+    local login="SDDM if available (preserve an existing display manager)"
+    if _vm_autologin_enabled; then login="passwordless tty1 autologin in this VM"; fi
     cat >&2 <<SUMMARY
 ${C_BOLD}HWE install will, on this machine:${C_RESET}
   • install packages from pkg/core.lst + pkg/dev.lst   ${C_DIM}(sudo $(_distro_family))${C_RESET}
@@ -951,7 +1001,8 @@ ${C_BOLD}HWE install will, on this machine:${C_RESET}
   • symlink config/* into ~/.config                    ${C_DIM}(existing dirs -> *.hwe-bak)${C_RESET}
   • set gwenview as default image viewer                ${C_DIM}(merged into mimeapps.list)${C_RESET}
   • set your login shell to zsh                         ${C_DIM}(HWE_NO_ZSH=1 to skip)${C_RESET}
-  • enable NetworkManager${C_DIM}, and SDDM on bare metal${C_RESET}    ${C_DIM}(HWE_NO_NM=1 to skip NM)${C_RESET}${dup}
+  • login: $login
+  • enable NetworkManager    ${C_DIM}(HWE_NO_NM=1 to skip NM)${C_RESET}${dup}
   • on an NVIDIA GPU: driver + initramfs setup      ${C_DIM}(bare metal; HWE_NO_NVIDIA=1 to skip)${C_RESET}
   • link 'hwe' into /usr/local/bin
 Revert later with:  hwe uninstall
@@ -987,7 +1038,7 @@ install_main() {
     _distro_compositor_source || return 1
     _pacman_sync
     _hypr_require_candidate || return 1
-    # Both gates run before any package, config, shell or service is changed.
+    # Refuse incompatible personal settings before deploying the layer.
     _user_layer_lua_preflight || return 1
     _deploy_user_layer
     _pacman_install core.lst
@@ -1020,10 +1071,7 @@ install_main() {
         info "check the free space on /boot, then run until it passes:  sudo mkinitcpio -P"
         return 1
     fi
-    # Match the path _setup_login just configured — same condition it branched
-    # on. A manual install in a VM got tty1 autologin, and pointing that user at
-    # an SDDM greeter describes a login screen they will never see.
-    if [[ "${HWE_UNATTENDED:-0}" == 1 ]] || systemd-detect-virt --quiet 2>/dev/null; then
+    if _vm_autologin_enabled; then
         info "reboot, and tty1 logs you straight into the Hyprland session:  sudo reboot"
     else
         # SDDM's greeter, or the uwsm session entry from a TTY — not a bare
@@ -1053,43 +1101,14 @@ uninstall_main() {
     confirm "Revert HWE's config symlinks and login shell on $(uname -n)?" \
         || { info "uninstall cancelled — nothing changed"; return 0; }
     log "HWE uninstall — reverting config symlinks + login shell"
-    local src name dst bak
-    for src in "$HWE_ROOT"/config/*/; do
-        [[ -d "$src" ]] || continue
-        name="$(basename "$src")"; dst="$HOME/.config/$name"
-        if [[ -L "$dst" && "$(readlink -f "$dst")" == "$(readlink -f "${src%/}")" ]]; then
-            rm -f "$dst"; info "unlinked ~/.config/$name"
-            # shellcheck disable=SC2012  # -t sorts by mtime to find the NEWEST
-            # backup; our own "$dst.hwe-bak.$$" names are pid-suffixed, not user input.
-            bak="$(ls -1dt "$dst".hwe-bak.* 2>/dev/null | head -n1 || true)"
-            [[ -n "$bak" ]] && { mv "$bak" "$dst"; info "restored ~/.config/$name from $(basename "$bak")"; }
-        fi
-    done
-    for src in "$HWE_ROOT"/config/*.toml "$HWE_ROOT"/config/*.conf "$HWE_ROOT"/config/kdeglobals; do
-        [[ -f "$src" ]] || continue
-        dst="$HOME/.config/$(basename "$src")"
-        if [[ -L "$dst" && "$(readlink -f "$dst")" == "$(readlink -f "$src")" ]]; then
-            rm -f "$dst"; info "unlinked ~/.config/$(basename "$src")"
-            # shellcheck disable=SC2012  # as above: mtime order, our own filenames.
-            bak="$(ls -1dt "$dst".hwe-bak.* 2>/dev/null | head -n1 || true)"
-            [[ -n "$bak" ]] && { mv "$bak" "$dst"; info "restored ~/.config/$(basename "$src")"; }
-        fi
-    done
-
-    local user zsh_bin bash_bin; user="$(id -un)"
-    zsh_bin="$(command -v zsh 2>/dev/null || true)"; bash_bin="$(command -v bash 2>/dev/null || true)"
-    if [[ -n "$zsh_bin" && "$(getent passwd "$user" | cut -d: -f7)" == "$zsh_bin" && -n "$bash_bin" ]]; then
-        if confirm "Revert login shell to bash?"; then
-            run sudo usermod -s "$bash_bin" "$user" || warn "could not revert shell"
-        fi
-    fi
+    _config_links _hwe_unlink
+    _remove_autologin
+    _restore_login_shell
     _zshenv_remove_block
 
-    # KDE colour-scheme symlink under XDG_DATA
-    local sch="${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes/HWE.colors"
-    [[ -L "$sch" ]] && { rm -f "$sch"; info "unlinked color-schemes/HWE.colors"; }
-
-    [[ -L /usr/local/bin/hwe ]] && run sudo rm -f /usr/local/bin/hwe
+    if [[ -L /usr/local/bin/hwe && "$(readlink /usr/local/bin/hwe)" == "$HWE_ROOT/bin/hwe" ]]; then
+        run sudo rm -f /usr/local/bin/hwe
+    fi
     rm -f "$HWE_ROOT/config/hypr/assets/current.wall" "$HWE_ROOT/config/hypr/assets/current.lock.wall"
     warn "packages + enabled services (SDDM/NetworkManager/bluetooth) were left as-is"
     info "remove them manually if you want a full teardown"

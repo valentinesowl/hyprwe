@@ -44,6 +44,15 @@ Your `~/.ssh/id_*.pub` keys are passed into the guest automatically — normally
 by key, and the password is left for the console only. Configs inside the VM are deployed
 as **symlinks** into the repository, so edits in `~/hwe/config/...` are visible immediately.
 
+Disposable guests receive `HWE_VM_AUTOLOGIN=1` from cloud-init. Passwordless tty1
+login requires both this flag and VM detection. Check the domain name and UUID
+before confirming deletion. Rebuild prepares the new disk and seed before retiring
+the previous domain. Deletion remains irreversible.
+
+Cached images must match their manifest and checksum. Rebuild a local Ubuntu
+image if its cache predates the manifest. If cleanup leaves a work directory,
+check for remaining mounts inside it. Each new build gets its own directory.
+
 ## How it works
 
 1. Arch's cloud image is downloaded into `~/.cache/hwe/` and verified against the pinned

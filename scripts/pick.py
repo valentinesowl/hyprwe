@@ -28,6 +28,7 @@ import argparse
 import contextlib
 import json
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -50,10 +51,47 @@ def ipc(*args: str) -> int:
     try:
         return subprocess.run(
             ["quickshell", "ipc", "call", "picker", *args],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=shell_env(), check=False,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=shell_env(), check=False, timeout=5,
         ).returncode
-    except FileNotFoundError:
+    except (OSError, subprocess.TimeoutExpired):
         return 127
+
+
+def pending(fifo: str) -> bool:
+    """The same picker must still own our request, even after a shell reload."""
+    try:
+        result = subprocess.run(
+            ["quickshell", "ipc", "call", "picker", "pending", fifo],
+            capture_output=True, env=shell_env(), timeout=3, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    if result.returncode:
+        # A shell started before this update may only have ping(). Keep its
+        # open menu usable until it reloads, while still detecting shutdown.
+        return ipc("ping") == 0
+    return result.stdout.strip() == b"true"
+
+
+def read_reply(fifo: str) -> str | None:
+    # Linux poll waits for a first writer without blocking the liveness check.
+    with open(os.open(fifo, os.O_RDONLY | os.O_NONBLOCK), "rb", buffering=0) as reader:
+        poller = select.poll()
+        poller.register(reader, select.POLLIN)
+        chunks = []
+        while True:
+            if not poller.poll(2000):
+                if pending(fifo):
+                    continue
+                # A detached writer can still be delivering the answer.
+                if not poller.poll(500):
+                    return None
+            chunk = reader.read(65536)
+            if chunk is None:
+                continue
+            if not chunk:
+                return b"".join(chunks).decode("utf-8", "replace")
+            chunks.append(chunk)
 
 
 def parse_rows(raw: str) -> list[dict]:
@@ -141,8 +179,10 @@ def main(argv: list[str]) -> int:
         if ipc("open", path) != 0:
             sys.stderr.write("hwe: the desktop shell did not take the picker\n")
             return 2
-        with open(fifo, encoding="utf-8") as f:        # blocks until the shell answers
-            reply = f.read()
+        reply = read_reply(fifo)
+        if reply is None:
+            sys.stderr.write("hwe: the desktop shell dropped the picker request\n")
+            return 2
     finally:
         cleanup()
     code, _, text = reply.partition("\n")

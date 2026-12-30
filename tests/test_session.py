@@ -225,3 +225,30 @@ def test_session_submap_only_saves_and_restores_slots(repo):
     assert 'session_command("clear"' not in binds
     assert 'bind("SUPER + X", hl.dsp.workspace.toggle_special("magic")' in binds
     assert 'bind("SUPER + S", hl.dsp.workspace.toggle_special("magic")' not in binds
+
+
+@pytest.mark.parametrize("bad", [[], {"name": "other"}, {"windows": [None]}, {"windows": [{}]}])
+def test_bad_snapshots_are_isolated(session, tmp_path, bad, capsys):
+    store = session.Store(tmp_path)
+    store.save("one", minimal_snapshot())
+    store.save("bad", minimal_snapshot("bad") | bad if isinstance(bad, dict) else bad)
+    with pytest.raises(session.SessionError):
+        store.load("bad")
+    assert store.list() == [minimal_snapshot()]
+    assert "bad" in capsys.readouterr().err
+
+
+def test_restore_distinguishes_missing_and_partial(session, tmp_path, monkeypatch):
+    monkeypatch.setenv("HWE_SESSION_RESTORE_TIMEOUT", "0")
+    store = session.Store(tmp_path / "sessions")
+    data = snapshot(session, [client(), client("other", "0x2", "2")])
+    for window in data["windows"]:
+        window["command"] = []
+    store.save("test", data)
+    args = argparse.Namespace(action="restore", name="test")
+    hypr = FakeHypr([monitor()], [])
+    with pytest.raises(session.SessionError, match="no windows"):
+        session.run(args, store, hypr)
+    assert not hypr.evaluations
+    hypr.clients = [client()]
+    assert session.run(args, store, hypr) == 3

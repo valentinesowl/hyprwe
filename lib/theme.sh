@@ -171,43 +171,16 @@ theme_validate() {
 _theme_config_dirs=(hypr kitty quickshell gtk-3.0 gtk-4.0 qt6ct)
 
 _theme_deploy_links() {
-    local cfg="$HWE_ROOT/config" name src dst
-    mkdir -p "$HOME/.config"
+    local cfg="$HWE_ROOT/config" name src
     for name in "${_theme_config_dirs[@]}"; do
         src="$cfg/$name"; [[ -d "$src" ]] || continue
-        dst="$HOME/.config/$name"
-        # already ours → nothing to do (keeps repeat applies silent)
-        [[ -L "$dst" && "$(readlink -f "$dst")" == "$(readlink -f "$src")" ]] && continue
-        if [[ -L "$dst" ]]; then
-            rm -f "$dst"                                   # foreign/stale symlink
-        elif [[ -e "$dst" ]]; then
-            mv "$dst" "$dst.hwe-bak.$$"                    # real dir → back up
-            warn "backed up ~/.config/$name -> $(basename "$dst").hwe-bak.$$"
-        fi
-        ln -sfn "$src" "$dst"
-        info "linked ~/.config/$name"
+        _hwe_link "$src" "$HOME/.config/$name" || return 1
     done
-    # top-level generated files (starship.toml, kdeglobals) live directly in
-    # ~/.config. kdeglobals may pre-exist as KDE's own file — back it up first.
-    local f
-    for f in "$cfg"/*.toml "$cfg"/kdeglobals; do
-        [[ -f "$f" ]] || continue
-        dst="$HOME/.config/$(basename "$f")"
-        [[ -L "$dst" && "$(readlink -f "$dst")" == "$(readlink -f "$f")" ]] && continue
-        [[ -e "$dst" && ! -L "$dst" ]] && { mv "$dst" "$dst.hwe-bak.$$"; warn "backed up ~/.config/$(basename "$f")"; }
-        ln -sfn "$f" "$dst"
-        info "linked ~/.config/$(basename "$f")"
+    for src in "$cfg"/*.toml "$cfg"/kdeglobals; do
+        [[ -f "$src" ]] || continue
+        _hwe_link "$src" "$HOME/.config/${src##*/}" || return 1
     done
-
-    # KDE colour scheme lives under XDG_DATA (not ~/.config) so kdeglobals'
-    # ColorScheme=HWE resolves (else KColorScheme half-falls back to light Breeze).
-    local sch="$cfg/color-schemes/HWE.colors"
-    if [[ -f "$sch" ]]; then
-        local schdir="${XDG_DATA_HOME:-$HOME/.local/share}/color-schemes"
-        mkdir -p "$schdir"
-        [[ -L "$schdir/HWE.colors" && "$(readlink -f "$schdir/HWE.colors")" == "$(readlink -f "$sch")" ]] \
-            || { ln -sfn "$sch" "$schdir/HWE.colors"; info "linked color-schemes/HWE.colors"; }
-    fi
+    _hwe_color_scheme _hwe_link
 }
 
 # Kvantum reliably themes Qt/KDE apps (esp. Dolphin): one engine paints every
@@ -285,15 +258,18 @@ theme_apply() {
         notify error "Theme apply failed" "Run 'hwe theme validate $name' for details"
         return 1
     fi
-    mkdir -p "$(dirname "$HWE_THEME_CURRENT")"
-    printf '%s\n' "$name" > "$HWE_THEME_CURRENT"
-    # Symlink every rendered config dir into ~/.config (else colours aren't live).
-    # Self-heals newly-added themed dirs on older boxes. Idempotent.
     _theme_deploy_links || {
         notify error "Theme apply failed" "Config deployment failed · run 'hwe doctor'"
         return 1
     }
-    # Assemble the Kvantum theme (Qt/KDE apps incl. Dolphin). Best-effort.
+    # Publish only after every required link has been installed.
+    local marker
+    mkdir -p "$(dirname "$HWE_THEME_CURRENT")" || return 1
+    marker="$(mktemp "$HWE_THEME_CURRENT.XXXXXXXX")" || return 1
+    if ! printf '%s\n' "$name" > "$marker" || ! mv -T "$marker" "$HWE_THEME_CURRENT"; then
+        rm -f "$marker"
+        return 1
+    fi
     _theme_kvantum || true
     local partial=0
     # The theme itself is valid even if a cosmetic daemon refuses a live reload.

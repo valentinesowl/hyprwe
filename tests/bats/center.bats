@@ -184,6 +184,7 @@ center_fn() {
         source "$HWE_ROOT/lib/center.sh"
         need() { :; }
         pgrep() { return 1; }
+        virsh() { echo 11111111-1111-1111-1111-111111111111; }
         _center_menu() { printf "5\n"; }
         _center_confirm() { return 1; }
         _center_terminal() { echo "must-not-run"; }
@@ -200,6 +201,7 @@ center_fn() {
         source "$HWE_ROOT/lib/center.sh"
         need() { :; }
         pgrep() { return 1; }
+        virsh() { echo 11111111-1111-1111-1111-111111111111; }
         _center_menu() { printf "4\n"; }
         _center_confirm() { return 0; }
         _center_terminal() {

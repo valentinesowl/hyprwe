@@ -36,6 +36,8 @@ needs for 4.5:1 contrast.
   workspace (its height is the window count, the focused one is lit). On the right, the tray,
   network and VPN, Bluetooth, sound, brightness, the night light's moon, pending package updates, the
   battery (its number only when low), the keyboard layout (a click switches it), date and time.
+  Left-click the sound icon to open the mixer (`pavucontrol`) on the Output Devices tab.
+  Right-click to toggle mute or scroll to adjust the volume in 5% steps.
   A click on Bluetooth opens its menu: on and off, known devices (connect or
   forget), and a search for new ones. `pair again` marks a device whose pairing was not saved: it
   links, but its input is refused. Put it in pairing mode, click it, then pick it from the search.

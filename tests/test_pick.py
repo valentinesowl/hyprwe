@@ -62,7 +62,9 @@ FAKE = """#!/bin/sh
 [ "$1 $2 $3" = "ipc call picker" ] || exit 9
 case "$4" in
     ping) [ -z "$FAKE_DOWN" ] || exit 1 ;;
-    open) cp "$5" "$FAKE_SPEC"; stat -c %a "$5" > "$FAKE_SPEC.mode"; reply=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["reply"])' "$5")
+    pending) [ -z "$DROP_REPLY" ] && echo true || echo false ;;
+    open) if [ -n "$DROP_REPLY" ]; then exit 0; fi
+          cp "$5" "$FAKE_SPEC"; stat -c %a "$5" > "$FAKE_SPEC.mode"; reply=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["reply"])' "$5")
           printf '%s' "$FAKE_REPLY" > "$reply" & ;;
     close) ;;
 esac
@@ -125,3 +127,27 @@ def test_without_deletable_those_answers_are_a_cancel(repo, fake_shell):
     for reply in ("10\n2\tb", "11\n"):
         r = run_pick(repo, fake_shell, [], "1\ta\n2\tb\n", reply)
         assert r.returncode == 1 and r.stdout == ""
+
+
+def test_lost_picker_cleans_up_without_an_answer(repo, fake_shell, tmp_path):
+    result = run_pick(repo, dict(fake_shell, DROP_REPLY="1"), [], "one\n")
+    assert result.returncode == 2
+    assert "dropped" in result.stderr
+    assert not list(tmp_path.glob("hwe-pick-*"))
+
+
+def test_pending_picker_can_wait_across_multiple_polls(pick, monkeypatch, tmp_path):
+    fifo = str(tmp_path / "reply")
+    os.mkfifo(fifo)
+    calls = []
+
+    def pending(path):
+        calls.append(path)
+        if len(calls) == 2:
+            with open(path, "w") as writer:
+                writer.write("0\nanswer")
+        return True
+
+    monkeypatch.setattr(pick, "pending", pending)
+    assert pick.read_reply(fifo) == "0\nanswer"
+    assert calls == [fifo, fifo]

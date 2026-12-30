@@ -151,7 +151,7 @@ vm_main() {
         status)   vm_status ;;
         list|ls)  vm_list ;;
         down|stop) _vm_resolve_target down && _virsh shutdown "$HWE_VM_NAME" && ok "shutdown signal sent" ;;
-        destroy|rm) vm_destroy ;;
+        destroy|rm) [[ $# == 0 ]] || { err "vm destroy takes no arguments"; return 1; }; vm_destroy ;;
         rebuild)  vm_rebuild "$@" ;;
         doctor)   vm_doctor ;;
         ""|help|-h|--help) vm_usage ;;
@@ -278,7 +278,7 @@ _vm_ensure_network() {
 # The two distros publish that vouching differently — arch-boxes signs the image,
 # Ubuntu signs a checksum file listing it — so the SHAPE of the evidence differs
 # while the rule does not. Everything below the keyring is shared.
-HWE_GNUPGHOME="$HWE_CACHE/gnupg"          # isolated keyring — never touches ~/.gnupg
+HWE_GNUPGHOME="$HWE_CACHE/gnupg/${HWE_VM_KEY_FP:-unsupported}"          # isolated keyring — never touches ~/.gnupg
 
 # All image-verification gpg runs go through our private, batch keyring.
 _vm_gpg() { gpg --homedir "$HWE_GNUPGHOME" --batch --no-tty "$@"; }
@@ -299,10 +299,15 @@ _vm_refresh_key() {
     return 1
 }
 
-# gpg --verify returns 0 only for a good, unexpired signature; owner-trust
-# warnings go to stderr and don't affect the exit code. Our keyring holds ONLY
-# the pinned key, so a 0 here means "that key signed this exact file".
-_vm_verify_sig() { _vm_gpg --verify "$2" "$1" >/dev/null 2>&1; }
+# VALIDSIG includes the primary fingerprint after the signing subkey fields.
+_vm_verify_sig() {
+    local status
+    status="$(_vm_gpg --status-fd 1 --verify "$2" "$1" 2>/dev/null)" || return 1
+    awk -v fp="$HWE_VM_KEY_FP" '
+        $1=="[GNUPG:]" && $2=="VALIDSIG" && ($3==fp || $12==fp) { ok=1 }
+        END { exit !ok }
+    ' <<< "$status"
+}
 
 # Get the pinned key into the private keyring, from the repo or a keyserver.
 _vm_prepare_keyring() {
@@ -386,11 +391,24 @@ _vm_osinfo_name() {
 }
 
 # --- Base image -----------------------------------------------------------
+_vm_cached_image() {
+    local manifest="$HWE_BASE_IMG.manifest" digest
+    [[ -s "$HWE_BASE_IMG" && -f "$manifest" ]] || return 1
+    grep -Fxq "image_url=$HWE_IMAGE_URL" "$manifest" || return 1
+    grep -Fxq "distro=$HWE_VM_DISTRO" "$manifest" || return 1
+    grep -Fxq "key=$HWE_VM_KEY_FP" "$manifest" || return 1
+    digest="$(sha256sum < "$HWE_BASE_IMG")" || return 1
+    grep -Fxq "image_sha256=${digest%% *}" "$manifest"
+}
+
 _vm_download_base() {
     mkdir -p "$HWE_CACHE"
-    if [[ -f "$HWE_BASE_IMG" ]]; then
-        info "base image present: ${HWE_BASE_IMG##*/}"
+    if _vm_cached_image; then
+        info "base image matches cache manifest: ${HWE_BASE_IMG##*/}"
         return 0
+    fi
+    if [[ -e "$HWE_BASE_IMG" ]]; then
+        warn "unverified or stale cache — fetching a verified copy (local Ubuntu builds: re-run bin/build-ubuntu-cloud)"
     fi
     log "Downloading the $HWE_VM_DISTRO cloud image..."
     info "$HWE_IMAGE_URL"
@@ -434,7 +452,12 @@ _vm_download_base() {
         die "base image failed authenticity check — refusing to build a VM from it (tampered mirror / MITM, or upstream rotated the signing key: regenerate ${HWE_VM_KEY_FILE##*/})"
     fi
     rm -f "${scratch[@]:1}"
+    local digest
+    digest="$(sha256sum < "$part")"
+    printf 'image_url=%s\ndistro=%s\nkey=%s\nimage_sha256=%s\n' \
+        "$HWE_IMAGE_URL" "$HWE_VM_DISTRO" "$HWE_VM_KEY_FP" "${digest%% *}" > "$part.manifest"
     mv "$part" "$HWE_BASE_IMG"
+    mv "$part.manifest" "$HWE_BASE_IMG.manifest"
     ok "verified ($HWE_VM_KEY_NAME) + downloaded $(du -h "$HWE_BASE_IMG" | cut -f1) base image"
 }
 
@@ -459,12 +482,12 @@ _vm_build_bundle() {
         || die "local branch '$branch' not found (git branch to list)"
 
     if [[ "$uncommitted" == 1 ]]; then
-        _vm_bundle_uncommitted "$branch" "$dest" "$workdir"
-        return
+        _vm_bundle_uncommitted "$branch" "$dest" "$workdir" || return 1
+        return 0
     fi
 
     info "bundling branch '$branch' from local repo"
-    git -C "$HWE_ROOT" bundle create "$dest" "$branch" >/dev/null
+    git -C "$HWE_ROOT" bundle create "$dest" "$branch" >/dev/null || return 1
     if ! _vm_tree_clean; then
         warn "working tree has uncommitted changes — only committed content of '$branch' is deployed"
         info "to test them anyway: ${C_BOLD}hwe vm up $branch --uncommitted${C_RESET}"
@@ -514,15 +537,15 @@ _vm_bundle_uncommitted() {
     git -C "$HWE_ROOT" config --get user.email >/dev/null 2>&1 \
         || ident=(-c user.name="hwe vm" -c user.email="hwe-vm@localhost")
 
-    GIT_INDEX_FILE="$index" git -C "$HWE_ROOT" read-tree HEAD
-    GIT_INDEX_FILE="$index" git -C "$HWE_ROOT" add -A
-    tree="$(GIT_INDEX_FILE="$index" git -C "$HWE_ROOT" write-tree)"
+    GIT_INDEX_FILE="$index" git -C "$HWE_ROOT" read-tree HEAD || return 1
+    GIT_INDEX_FILE="$index" git -C "$HWE_ROOT" add -A || return 1
+    tree="$(GIT_INDEX_FILE="$index" git -C "$HWE_ROOT" write-tree)" || return 1
     commit="$(git -C "$HWE_ROOT" "${ident[@]}" commit-tree "$tree" -p HEAD \
-        -m "WIP: working tree of $branch (hwe vm --uncommitted)")"
+        -m "WIP: working tree of $branch (hwe vm --uncommitted)")" || return 1
 
     info "bundling the working-tree snapshot of '$branch'"
-    git clone --quiet --shared --no-checkout "$HWE_ROOT" "$clone"
-    git -C "$clone" update-ref "refs/heads/$branch" "$commit"
+    git clone --quiet --shared --no-checkout "$HWE_ROOT" "$clone" || return 1
+    git -C "$clone" update-ref "refs/heads/$branch" "$commit" || return 1
     git -C "$clone" bundle create "$dest" "$branch" >/dev/null
 }
 
@@ -542,7 +565,7 @@ _vm_collect_ssh_keys() {
 _vm_render_seed() {
     local branch="$1" workdir="$2" uncommitted="${3:-0}"
     local ci="$workdir/cloud-init"
-    mkdir -p "$ci"
+    mkdir -p "$ci" || return 1
 
     local ssh_keys; ssh_keys="$(_vm_collect_ssh_keys)"
     # Password SSH only when we shipped NO key — else disable it so the password
@@ -556,17 +579,18 @@ _vm_render_seed() {
         HOSTNAME="$HWE_VM_NAME" USER="$HWE_VM_USER" PASSWORD="$HWE_VM_PASSWORD" \
         BRANCH="$branch" SSH_KEYS="$ssh_keys" SSH_PWAUTH="$pwauth" \
         ADMIN_GROUP="$HWE_VM_ADMIN_GROUP" SHELL="$HWE_VM_SHELL" \
-        HYPR_SOURCE="$HWE_HYPR_SOURCE" PACKAGE_UPGRADE="$HWE_VM_PACKAGE_UPGRADE"
+        HYPR_SOURCE="$HWE_HYPR_SOURCE" PACKAGE_UPGRADE="$HWE_VM_PACKAGE_UPGRADE" || return 1
     _vm_subst "$HWE_ROOT/provision/cloud-init/meta-data.tmpl" "$ci/meta-data" \
-        HOSTNAME="$HWE_VM_NAME" INSTANCE_ID="$instance_id"
+        HOSTNAME="$HWE_VM_NAME" INSTANCE_ID="$instance_id" || return 1
 
-    _vm_build_bundle "$branch" "$ci/hwe.bundle" "$uncommitted" "$workdir"
+    _vm_build_bundle "$branch" "$ci/hwe.bundle" "$uncommitted" "$workdir" || return 1
+    [[ -s "$ci/hwe.bundle" ]] || { err "missing git bundle"; return 1; }
 
     local seed="$workdir/seed.iso"
     info "building NoCloud seed ISO"
     xorriso -as mkisofs -quiet -output "$seed" -volid CIDATA -joliet -rock \
-        "$ci/user-data" "$ci/meta-data" "$ci/hwe.bundle"
-    printf '%s\n' "$seed"
+        "$ci/user-data" "$ci/meta-data" "$ci/hwe.bundle" || return 1
+    [[ -s "$seed" ]] || { err "missing seed ISO"; return 1; }
 }
 
 # Token-substitute @@KEY@@ -> value (multiline SSH_KEYS included). Value goes via
@@ -574,14 +598,15 @@ _vm_render_seed() {
 # password/key; ENVIRON[] + index/substr keep both match and replacement literal.
 _vm_subst() {
     local src="$1" out="$2"; shift 2
-    cp "$src" "$out"
+    cp "$src" "$out" || return 1
     local pair key
     for pair in "$@"; do
         key="${pair%%=*}"
         _hwe_subst_v="${pair#*=}" awk -v k="@@${key}@@" '
             { while ((i=index($0,k))>0) $0=substr($0,1,i-1) ENVIRON["_hwe_subst_v"] substr($0,i+length(k)) }
             { print }
-        ' "$out" > "$out.tmp" && mv "$out.tmp" "$out"
+        ' "$out" > "$out.tmp" || return 1
+        mv "$out.tmp" "$out" || return 1
     done
 }
 
@@ -612,6 +637,12 @@ _vm_acceleration() {
 }
 
 vm_up() {
+    _vm_provision "" "$@"
+}
+
+_vm_provision() {
+    local replace="$1"; shift
+    _vm_valid_name || return 1
     local branch="" uncommitted=0 arg
     for arg in "$@"; do
         case "$arg" in
@@ -639,7 +670,7 @@ vm_up() {
         *) die "refusing HWE_HYPR_SOURCE='$HWE_HYPR_SOURCE' — expected 'repo' or 'ppa'" ;;
     esac
 
-    if _virsh dominfo "$HWE_VM_NAME" >/dev/null 2>&1; then
+    if [[ -z "$replace" ]] && _virsh dominfo "$HWE_VM_NAME" >/dev/null 2>&1; then
         die "VM '$HWE_VM_NAME' already exists. Use 'hwe vm rebuild $branch' or 'hwe vm destroy' first."
     fi
 
@@ -651,7 +682,8 @@ vm_up() {
     # after they are gone. Repeating the removal on outer RETURNs is harmless.
     HWE_VM_WORK="$work"
     trap 'rm -rf -- "${HWE_VM_WORK:-}"' RETURN EXIT
-    local seed; seed="$(_vm_render_seed "$branch" "$work" "$uncommitted")"
+    local seed="$work/seed.iso"
+    _vm_render_seed "$branch" "$work" "$uncommitted" || return 1
 
     local what="branch: $branch"
     [[ "$uncommitted" == 1 ]] && what="working tree of $branch"
@@ -662,8 +694,16 @@ vm_up() {
 
     info "creating root disk ($HWE_VM_DISK_SIZE) from base image"
     local tmpdisk="$work/disk.qcow2"
-    qemu-img convert -O qcow2 "$HWE_BASE_IMG" "$tmpdisk"
-    qemu-img resize "$tmpdisk" "$HWE_VM_DISK_SIZE" >/dev/null
+    qemu-img convert -O qcow2 "$HWE_BASE_IMG" "$tmpdisk" || return 1
+    qemu-img resize "$tmpdisk" "$HWE_VM_DISK_SIZE" >/dev/null || return 1
+    if [[ -n "$replace" ]]; then
+        vm_destroy_quiet "$replace" || return 1
+    fi
+    _vm_absent || { err "cannot confirm absence of $HWE_VM_NAME"; return 1; }
+    if [[ -e "$disk" || -L "$disk" || -e "$seed_dst" || -L "$seed_dst" ]]; then
+        err "existing VM storage found in $HWE_POOL_DIR — refusing to overwrite it"
+        return 1
+    fi
     _pool_put "$tmpdisk" "$disk"
     _pool_put "$seed" "$seed_dst" 0600
 
@@ -781,39 +821,71 @@ vm_list() {
     [[ $any -eq 1 ]] || info "no HWE VMs exist yet — create one with: ${C_BOLD}hwe vm up${C_RESET}"
 }
 
+_vm_valid_name() {
+    [[ "$HWE_VM_NAME" =~ ^[[:alnum:]][[:alnum:]_.-]*$ ]] || { err "invalid VM name"; return 1; }
+}
+
+_vm_uuid() {
+    local uuid
+    _vm_valid_name || return 1
+    uuid="$(_virsh domuuid "$HWE_VM_NAME")" || return 1
+    [[ "$uuid" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]] || return 1
+    printf '%s\n' "$uuid"
+}
+
+_vm_absent() {
+    local names
+    names="$(_virsh list --all --name)" || return 1
+    ! grep -Fxq -- "$HWE_VM_NAME" <<< "$names"
+}
+
+_vm_expect() {
+    [[ "${HWE_EXPECTED_VM:-$1}" == "$1" ]] || { err "VM identity changed — aborting"; return 1; }
+}
+
 vm_destroy() {
-    # Resolution is safe here only because the confirmation below names the VM it
-    # resolved to — the user always gets to see which one is about to go.
+    local uuid
     _vm_resolve_target destroy || return 1
-    confirm "Destroy VM '$HWE_VM_NAME' and delete its disks?" || { info "aborted"; return 0; }
-    vm_destroy_quiet
+    uuid="$(_vm_uuid)" || { err "cannot identify VM"; return 1; }
+    _vm_expect "$uuid" || return 1
+    confirm "Destroy VM '$HWE_VM_NAME' ($uuid) and delete its disks?" || { info "aborted"; return 0; }
+    vm_destroy_quiet "$uuid" || return 1
     ok "VM '$HWE_VM_NAME' removed"
 }
 
-# Destroy + recreate the VM named by HWE_VM_DISTRO (default 'hwe-dev'). Unlike the
-# other targeted verbs it does NOT resolve to whichever VM happens to exist: the
-# image vm_up builds is chosen by HWE_VM_DISTRO, so operating on a differently-named
-# VM would rebuild it with the wrong distro's image. Instead it confirms by NAME —
-# which both gates the disk deletion (destroy asks; rebuild used not to) and makes
-# a forgotten HWE_VM_DISTRO visible ("Rebuild VM 'hwe-dev'?" when you meant ubuntu).
 vm_rebuild() {
-    if _virsh dominfo "$HWE_VM_NAME" >/dev/null 2>&1; then
-        confirm "Rebuild VM '$HWE_VM_NAME' — destroy its disks and recreate it?" \
+    local replace
+    _vm_valid_name || return 1
+    if replace="$(_vm_uuid)"; then
+        _vm_expect "$replace" || return 1
+        confirm "Rebuild VM '$HWE_VM_NAME' ($replace) — destroy its disks and recreate it?" \
             || { info "rebuild cancelled — nothing changed"; return 0; }
-        vm_destroy_quiet
+        # The old VM stays up until the new disk and seed are ready.
+        _vm_provision "$replace" "$@"
     else
+        if ! _vm_expect absent || ! _vm_absent; then err "cannot verify VM state"; return 1; fi
         info "no VM '$HWE_VM_NAME' to rebuild — building it fresh"
-        info "(set ${C_BOLD}HWE_VM_DISTRO${C_RESET} to target a differently-named VM)"
+        vm_up "$@"
     fi
-    vm_up "$@"
 }
 
 vm_destroy_quiet() {
-    _virsh destroy "$HWE_VM_NAME" >/dev/null 2>&1 || true
-    _virsh undefine "$HWE_VM_NAME" --nvram --remove-all-storage >/dev/null 2>&1 \
-        || _virsh undefine "$HWE_VM_NAME" >/dev/null 2>&1 || true
-    # Best-effort cleanup of anything libvirt did not remove.
-    if [[ -d "$HWE_POOL_DIR" ]]; then
-        run sudo rm -f "$HWE_POOL_DIR/$HWE_VM_NAME.qcow2" "$HWE_POOL_DIR/$HWE_VM_NAME-seed.iso" 2>/dev/null || true
+    local uuid="$1" state devices disk="$HWE_POOL_DIR/$HWE_VM_NAME.qcow2"
+    local seed="$HWE_POOL_DIR/$HWE_VM_NAME-seed.iso"
+    [[ -n "$uuid" && "$(_vm_uuid)" == "$uuid" ]] || { err "VM identity changed"; return 1; }
+    devices="$(_virsh domblklist "$uuid" --details --inactive)" || return 1
+    # Never ask libvirt to delete every attached device. Only remove our pair.
+    awk -v d="$disk" -v s="$seed" '
+        $1=="file" && $2=="disk" && $4==d {disk=1}
+        $1=="file" && $2=="cdrom" && $4==s {seed=1}
+        END {exit !(disk && seed)}
+    ' <<< "$devices" || { err "VM storage does not match HWE paths"; return 1; }
+    state="$(_virsh domstate "$uuid")" || return 1
+    if [[ "$state" != "shut off" ]]; then
+        _virsh destroy "$uuid" || return 1
     fi
+    [[ "$(_virsh domstate "$uuid")" == "shut off" ]] || return 1
+    _virsh undefine "$uuid" --nvram || return 1
+    _vm_absent || { err "VM still present or libvirt unavailable — preserving storage"; return 1; }
+    run sudo rm -f -- "$disk" "$seed" || return 1
 }

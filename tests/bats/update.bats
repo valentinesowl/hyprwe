@@ -26,6 +26,9 @@ setup() {
     git -C "$seed" config user.email "test@example.invalid"
     printf 'v1\n' > "$seed/tracked.txt"
     printf 'generated.out\n' > "$seed/.gitignore"
+    mkdir -p "$seed/lib" "$seed/provision"
+    echo "_hypr_require_installed() { return 0; }" > "$seed/lib/common.sh"
+    echo "_user_layer_lua_preflight() { return 0; }" > "$seed/provision/guest-install.sh"
     git -C "$seed" add -A
     git -C "$seed" commit -qm init
     git -C "$seed" push -q origin main
@@ -225,4 +228,29 @@ run_update_main() {
     [[ "$output" != *"FAKE-HWE"* ]]
     [[ "$output" == *"stub:_deploy_user_layer"* ]]
     [[ "$output" == *"hwe update complete."* ]]
+}
+
+@test "incoming compatibility check refuses before HEAD or a live link changes" {
+    clone_repo
+    local before
+    before="$(git -C "$REPO" rev-parse HEAD)"
+    ln -s "$REPO/tracked.txt" "$BATS_TEST_TMPDIR/live"
+    echo '_hypr_require_installed() { echo incompatible; return 1; }' > "$SEED/lib/common.sh"
+    advance_origin
+    run hwe_update _update_pull
+    assert_failure
+    assert_output --partial incompatible
+    assert_equal "$before" "$(git -C "$REPO" rev-parse HEAD)"
+    assert_equal "$(cat "$BATS_TEST_TMPDIR/live")" v1
+}
+
+@test "combining reset with a read-only check is always rejected" {
+    for check in --check -n; do
+        run hwe_update update_main --reset-defaults "$check"
+        assert_failure
+        assert_output --partial "one flag"
+        run hwe_update update_main "$check" --reset-defaults
+        assert_failure
+        assert_output --partial "one flag"
+    done
 }

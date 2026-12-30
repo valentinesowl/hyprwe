@@ -55,7 +55,7 @@ jobs:
       - name: Install tools
         run: >
           pacman -Syu --noconfirm --needed
-          git just ruff python python-pytest python-jinja python-numpy imagemagick
+          git just ruff nodejs lua python python-pytest python-jinja python-numpy imagemagick
           fontconfig ttf-dejavu
       - uses: actions/checkout@v5
       # actions/checkout in a container leaves the tree owned by a uid the (root)
@@ -63,6 +63,7 @@ jobs:
       # exits 128, erroring the repo-hygiene tests. Trust the ephemeral checkout.
       - run: git config --global --add safe.directory '*'
       - run: just lint-py
+      - run: node --version && lua -v
       - run: just test-py
 
   shell-tests:
@@ -126,10 +127,11 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -q --no-install-recommends \
-            ca-certificates git just python3 python3-pytest python3-jinja2 \
+            ca-certificates git just nodejs lua5.4 python3 python3-pytest python3-jinja2 \
             python3-numpy imagemagick fontconfig fonts-dejavu-core
       - uses: actions/checkout@v5
       - run: git config --global --add safe.directory '*'
+      - run: node --version && lua -v
       - run: just test-py
 
   workflows:

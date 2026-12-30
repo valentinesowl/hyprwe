@@ -6,7 +6,7 @@
 [![Arch Linux](https://img.shields.io/badge/Arch_Linux-1793D1?logo=archlinux&logoColor=white)](https://archlinux.org)
 [![Ubuntu](https://img.shields.io/badge/Ubuntu_27.04_experimental-E95420?logo=ubuntu&logoColor=white)](https://ubuntu.com)
 [![Hyprland](https://img.shields.io/badge/Hyprland-58E1FF?logo=hyprland&logoColor=black)](https://hyprland.org)
-[![Release](https://img.shields.io/badge/release-v3.3.1-blue)](../../releases/latest)
+[![Release](https://img.shields.io/badge/release-v3.4.0-blue)](../../releases/latest)
 [![CI](https://github.com/valentinesowl/hyprwe/actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
 **Рабочая станция Hyprland, которую можно репетировать, воспроизводить и безопасно обновлять.**
@@ -54,7 +54,7 @@ cd ~/hwe
 ```
 
 Запускай установщик из **TTY** (`Ctrl+Alt+F2`), а не из работающей графической сессии.
-Прежние конфиги сохраняются как `*.hwe-bak`. Изменения login-shell, сети и настройки NVIDIA
+Прежние конфиги сохраняются как `*.hwe-bak.*`. Изменения login-shell, сети и настройки NVIDIA
 можно отключить.
 
 После установки войди в сессию и нажми `SUPER + A` для командного центра
@@ -118,11 +118,11 @@ HWE_VM_DISTRO=ubuntu ./bin/hwe vm up --uncommitted
 
 ## Статус
 
-`v3.3.1` — текущий релиз. Эталонная проверенная цель — Arch с Hyprland 0.57.2;
+`v3.4.0` — текущий релиз. Эталонная проверенная цель — Arch с Hyprland 0.57.2;
 Ubuntu 27.04 остаётся экспериментальной и не прошла полную релизную VM-матрицу, а пока
 Ubuntu не пакетирует Quickshell, она работает без оболочки рабочего стола.
 
-Полный набор включает тесты: **848 на Python и 355 на Bats**. hyprwe установлен на чистый Arch
+Полный набор включает тесты: **857 на Python и 375 на Bats**. hyprwe установлен на чистый Arch
 на реальной машине с NVIDIA и там же обновляется через `hwe update`; переход с 2.2 проверен
 в VM для 3.0.
 
