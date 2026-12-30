@@ -9,6 +9,12 @@ the three sources cannot drift apart.
 
 ## [Unreleased]
 
+### Added
+
+- Run `hwe demo` in your terminal to see the hyprwe logo, animated wave and
+  palette from the desktop gallery in your current theme. Press `q` or
+  `Ctrl+C` to return to the shell.
+
 ## [3.5.0] — 2026-12-30
 
 [Watch the 44-second demo](https://github.com/valentinesowl/hyprwe/blob/v3.5.0/assets/demo.mp4?raw=true) · [Browse all 18 screenshots](https://github.com/valentinesowl/hyprwe/blob/v3.5.0/assets/screenshots/README.md)

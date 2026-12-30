@@ -103,6 +103,7 @@ HWE_VM_DISTRO=ubuntu ./bin/hwe vm up --uncommitted
 |---|---|
 | `hwe center` | open themes, sessions, health checks, VM rehearsal and desktop tools |
 | `hwe theme pick` | preview and apply a theme and wallpaper |
+| `hwe demo` | play the terminal animation from the demo in your current theme |
 | `hwe session save 1` / `hwe session restore 1` | save or restore a desktop session |
 | `hwe update` | pull and reconcile the machine |
 | `hwe update --check` | report drift without changing anything |
@@ -137,7 +138,7 @@ Machine-specific settings live in `~/.config/hwe/`, outside the checkout. Custom
 Ubuntu 27.04 remains experimental and has not passed the full release VM matrix — and until
 Ubuntu packages Quickshell, it runs without the desktop shell.
 
-The full suite currently covers **885 Python tests and 377 Bats tests**. hyprwe was installed on a clean
+The full suite currently covers **889 Python tests and 377 Bats tests**. hyprwe was installed on a clean
 Arch machine with an NVIDIA card and is kept current there with `hwe update`; the upgrade from 2.2
 was verified in a VM for 3.0.
 

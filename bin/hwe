@@ -6,6 +6,7 @@
 #   install  Install packages + deploy configs onto THIS machine (bare metal or guest)
 #   update   Pull the repo and reconcile this machine (configs, theme, packages)
 #   doctor   Health-check this machine (host, default) or the VM prereqs (doctor vm)
+#   demo     Show the animated hyprwe logo and palette in this terminal
 #   version  Print version
 #
 # Run `hwe <subcommand> help` for details.
@@ -41,6 +42,7 @@ ${C_BOLD}Commands:${C_RESET}
               Keyboard-driven command center for the workstation (SUPER+A)
   ${C_CYAN}theme${C_RESET} <list|apply|pick|validate|current|sddm>
               Generate every component's colours from a theme's parameters
+  ${C_CYAN}demo${C_RESET}      Show the hyprwe logo and animated wave in the active theme
   ${C_CYAN}wall${C_RESET} <list|set|random|pick|current|restore>
               Set the desktop wallpaper (per-theme gradient or your own photos)
   ${C_CYAN}shell${C_RESET} <start|restart|stop|status>
@@ -109,6 +111,18 @@ case "$cmd" in
         # shellcheck source=lib/theme.sh
         source "$HWE_ROOT/lib/theme.sh"
         theme_main "$@"
+        ;;
+    demo)
+        if (( $# )); then
+            echo "usage: hwe demo  —  animate the active theme in this terminal (q or Ctrl+C to quit)" >&2
+            [[ $# == 1 && $1 =~ ^(help|-h|--help)$ ]] || exit 1
+            exit 0
+        fi
+        [[ -t 0 && -t 1 ]] || die "hwe demo needs an interactive terminal"
+        need python3
+        theme="$(_theme_current peek)"
+        dir="$(_theme_dir "${theme:-${HWE_DEFAULT_THEME:-mocha}}")" || die "hwe demo: theme not found"
+        exec python3 -I "$HWE_ROOT/scripts/demo.py" "$dir/theme.toml"
         ;;
     wall)
         # shellcheck source=lib/wall.sh

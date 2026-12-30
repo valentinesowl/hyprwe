@@ -11,6 +11,7 @@
 | `hwe uninstall` | откатить симлинки конфигов и login-shell |
 | `hwe center [themes\|sessions\|system\|vm\|tools]` | клавиатурный командный центр (`SUPER+A`) |
 | `hwe theme <list\|apply\|pick\|validate\|current\|sddm>` | сгенерировать цвета всех компонентов из темы |
+| `hwe demo` | показать логотип hyprwe и анимированную волну в цветах текущей темы прямо в терминале. Выход по `q` или `Ctrl+C` |
 | `hwe wall <list\|set\|random\|pick\|current\|restore>` | обои — сгенерированные темой или свои |
 | `hwe shell <start\|restart\|stop\|status>` | оболочка рабочего стола — полоса, уведомления, уровни, лаунчер, выбор |
 | `hwe power` | меню сессии с подтверждением действий питания |
